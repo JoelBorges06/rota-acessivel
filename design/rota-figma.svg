@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<rect width="1200" height="800" fill="#e9eee9"/>
+<g id="Mapa ilustrativo"><path d="M390 650Q850 490 1200 600V800H390Z" fill="#aedfea"/><rect x="560" y="110" width="250" height="208" rx="21" fill="#b3debf"/>
+<path d="M390 350H1200M390 600L1190 477M520 0V611M839 0V532M1100 0V548M390 72H1200M390 466H1200" fill="none" stroke="white" stroke-width="23"/>
+<path d="M520 580V466H1100V490" fill="none" stroke="#7d8596" stroke-width="7" stroke-dasharray="10 10"/>
+<path d="M520 580V350H1100V490" fill="none" stroke="#006854" stroke-width="9"/>
+<circle cx="520" cy="580" r="21" fill="#102f43"/><circle cx="1100" cy="490" r="21" fill="#006854"/><circle cx="760" cy="466" r="21" fill="#ad4313"/>
+<g font-family="Arial" font-size="18" font-weight="bold" fill="white" text-anchor="middle"><text x="520" y="586">A</text><text x="1100" y="496">B</text><text x="760" y="472">!</text></g></g>
+<g id="Painel" font-family="Arial" fill="#102f43"><rect width="390" height="800" fill="white"/>
+<text x="26" y="53" font-weight="bold" font-size="28">Rota<tspan fill="#006854">Acessível</tspan></text>
+<text x="26" y="115" font-size="23" font-weight="bold">Planeje seu caminho</text>
+<text x="26" y="157">Como você se desloca?</text><rect x="26" y="174" width="338" height="52" rx="12" fill="white" stroke="#b9cbd0"/><text x="43" y="206">Cadeira de rodas</text>
+<text x="26" y="260" fill="#006854">Ajustar barreiras prioritárias</text>
+<rect x="26" y="288" width="338" height="95" rx="12" fill="#f2f6f8"/>
+<text x="44" y="325">A · Farol da Barra</text><text x="44" y="359">B · Morro do Cristo</text>
+<rect x="26" y="405" width="338" height="86" rx="13" fill="#e7f8f0" stroke="#006854" stroke-width="2"/><text x="44" y="439" font-weight="bold">16 min · 1.201 m</text><text x="44" y="468">Sem registros próximos</text>
+<rect x="26" y="510" width="338" height="86" rx="13" fill="white" stroke="#b9cbd0"/><text x="44" y="544" font-weight="bold">15 min · 1.091 m</text><text x="44" y="573" fill="#ad4313">Escada registrada</text>
+<rect x="26" y="624" width="338" height="54" rx="12" fill="#006854"/><text x="195" y="657" text-anchor="middle" font-weight="bold" fill="white">+ Registrar obstáculo</text>
+<text x="26" y="730" font-size="14">Demonstração · Mapa ilustrativo</text></g></svg>

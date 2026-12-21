@@ -1,0 +1,96 @@
+@import "tailwindcss";
+:root {
+  --ink: #102f43;
+  --green: #006854;
+}
+body {
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: #f6f9fa;
+}
+button,
+select,
+input {
+  background: white;
+  cursor: pointer;
+  padding: 11px;
+  border: 1px solid #b9cbd0;
+  border-radius: 12px;
+  font-size: 15px;
+  min-height: 44px;
+}
+input,
+select {
+  width: 100%;
+}
+button {
+  font-weight: 600;
+}
+button:hover {
+  background: #e7faf3;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #ca570c;
+  outline-offset: 2px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.primary,
+.primary:hover {
+  background: var(--green);
+  color: white;
+  border: none;
+}
+.card {
+  width: 100%;
+  display: block;
+  text-align: left;
+  margin: 8px 0;
+  padding: 14px;
+}
+.card[aria-pressed="true"] {
+  background: #e7f8f0;
+  border: 2px solid var(--green);
+  padding: 13px;
+}
+small {
+  display: block;
+  font-size: 14px;
+  color: #415d69;
+}
+label {
+  font-size: 14px;
+  font-weight: 600;
+  display: block;
+  margin: 13px 0 5px;
+}
+.maplibregl-ctrl-group button {
+  min-height: 32px;
+  border-radius: 0;
+}
+.pin {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #11394b;
+  border: 3px solid white;
+  color: white;
+  font-weight: bold;
+  box-shadow: 0 2px 6px #1235;
+}
+@media (max-width: 767px) {
+  .mapbox {
+    position: sticky;
+    top: 0;
+    height: 40dvh;
+    min-height: 260px;
+    z-index: 2;
+  }
+}
