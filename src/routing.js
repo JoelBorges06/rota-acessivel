@@ -32,16 +32,143 @@
     return { route, alerts, priority };
   }
 
+  function elevation(grid, [lat, lon]) {
+    const x = (lon + 38.7) * 3600,
+      y = (-12.7 - lat) * 3600;
+    if (
+      !grid ||
+      grid.length !== 1621 * 1261 ||
+      x < 0 ||
+      y < 0 ||
+      x >= 1620 ||
+      y >= 1260
+    )
+      return null;
+    const i = Math.floor(y) * 1621 + Math.floor(x);
+    const a = x % 1,
+      b = y % 1;
+    const cells = [grid[i], grid[i + 1], grid[i + 1621], grid[i + 1622]];
+    if (cells.includes(-32768)) return null;
+    return (
+      ((cells[0] * (1 - a) + cells[1] * a) * (1 - b) +
+        (cells[2] * (1 - a) + cells[3] * a) * b) /
+      10
+    );
+  }
+
+  function terrain(path, grid) {
+    if (!grid || path.length < 2) return null;
+    const d = [0];
+    for (let i = 1; i < path.length; i++) {
+      d.push(d[i - 1] + distanceToSegment(path[i], path[i - 1], path[i - 1]));
+    }
+    const length = d.at(-1);
+    if (length < 90 || length > 100000) return null;
+    const n = Math.ceil(length / 30),
+      step = length / n;
+    const heights = [];
+    for (let i = 0, j = 1; i <= n; i++) {
+      const pos = i * step;
+      while (j < path.length - 1 && d[j] < pos) j++;
+      const t = (pos - d[j - 1]) / (d[j] - d[j - 1] || 1);
+      const point = path[j].map((v, k) => path[j - 1][k] * (1 - t) + v * t);
+      const h = elevation(grid, point);
+      if (h === null) return null;
+      heights.push(h);
+    }
+    // Smooth one cell on either side before comparing rolling ~90 m sections.
+    const levels = heights.map((v, i) =>
+      i === 0 || i === n ? v : (heights[i - 1] + 2 * v + heights[i + 1]) / 4,
+    );
+    let up = 0,
+      down = 0,
+      peak = 0,
+      climb = 0,
+      start = 0,
+      end = 3;
+    for (let i = 1; i <= n; i++) {
+      const diff = levels[i] - levels[i - 1];
+      up += Math.max(diff, 0);
+      down += Math.max(-diff, 0);
+      if (i >= 3) {
+        const grade = (100 * (levels[i] - levels[i - 3])) / (3 * step);
+        if (Math.abs(grade) > peak) {
+          peak = Math.abs(grade);
+          start = i - 3;
+          end = i;
+        }
+        climb = Math.max(climb, grade);
+      }
+    }
+    return { up, down, peak, climb, levels, start, end, step };
+  }
+
+  // Assign the closest centered three-sample window to each interval.
+  // Keep original street vertices between boundaries, including tight bends.
+  function slopeSegments({ path, terrain: t }) {
+    if (!t) return [{ path, band: "unknown" }];
+    const { levels, step } = t,
+      n = levels.length - 1;
+    const pieces = [];
+    let j = 1,
+      distance = 0,
+      point = path[0];
+    for (let i = 0; i < n; i++) {
+      const k = Math.max(0, Math.min(i - 1, n - 3));
+      const grade = (Math.abs(levels[k + 3] - levels[k]) * 100) / (3 * step);
+      const band = grade > 8 ? "steep" : grade >= 3 ? "moderate" : "flat";
+      if (pieces.at(-1)?.band !== band) pieces.push({ band, path: [point] });
+      const line = pieces.at(-1).path;
+      const target = (i + 1) * step;
+      while (j < path.length) {
+        const a = path[j - 1],
+          b = path[j];
+        const len = distanceToSegment(b, a, a);
+        if (i < n - 1 && distance + len > target) {
+          const f = (target - distance) / len;
+          point = a.map((v, h) => v + (b[h] - v) * f);
+          if (f > 0) line.push(point);
+          break;
+        }
+        distance += len;
+        point = b;
+        if (len > 0) line.push(b);
+        j++;
+      }
+    }
+    return pieces;
+  }
+
   function rank(routes, records, preferences) {
+    const compare = routes.every((r) => r.terrain);
+    function slopeCost(route) {
+      if (!compare) return 0;
+      const { up, down, peak, climb } = route.terrain;
+      if (preferences.includes("Ladeira"))
+        return Math.round(peak) * 10 + Math.round(up + down);
+      if (preferences.includes("Subida íngreme"))
+        return Math.max(0, Math.round(climb) - 8);
+      return 0;
+    }
     return routes
       .map((route) => evaluate(route, records, preferences))
       .sort(
         (a, b) =>
-          a.priority.length - b.priority.length || a.route.m - b.route.m,
+          a.priority.length - b.priority.length ||
+          slopeCost(a.route) - slopeCost(b.route) ||
+          a.route.m - b.route.m,
       );
   }
 
-  const api = { distanceToSegment, nearby, evaluate, rank };
+  const api = {
+    distanceToSegment,
+    nearby,
+    evaluate,
+    rank,
+    terrain,
+    elevation,
+    slopeSegments,
+  };
   if (typeof module !== "undefined") module.exports = api;
   else root.Routing = api;
 })(globalThis);

@@ -1,0 +1,124 @@
+const { AuthClient } = require("@supabase/supabase-js");
+const { Client } = require("pg");
+const { parse } = require("dotenv");
+const { readFileSync } = require("node:fs");
+const { randomUUID } = require("node:crypto");
+const assert = require("node:assert/strict");
+
+async function test() {
+  const auth = new AuthClient({
+    url: "http://127.0.0.1:9999",
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  });
+  const db = new Client({
+    host: "127.0.0.1",
+    port: 5432,
+    database: "rota_auth",
+    user: "rota_auth_admin",
+    password: parse(readFileSync(".env")).ROTA_AUTH_PASSWORD,
+  });
+  const email = "teste-" + randomUUID() + "@example.com";
+  const password = randomUUID();
+  const other = "teste-" + randomUUID() + "@example.com";
+  const profile = {
+    profile: "Mobilidade reduzida",
+    avoid: ["Ladeira", "Escada"],
+  };
+  const mobility = (token, body) =>
+    fetch("http://127.0.0.1:3001/mobility", {
+      method: body ? "PUT" : "GET",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  const list = (token) =>
+    fetch("http://127.0.0.1:3001/obstacles", {
+      headers: token ? { Authorization: "Bearer " + token } : {},
+    });
+  await db.connect();
+  try {
+    assert.equal((await list()).status, 401);
+    const signup = await auth.signUp({ email, password });
+    if (signup.error) throw signup.error;
+    assert.ok(signup.data.session);
+    console.log("Cadastro e sessão inicial OK");
+    const token = signup.data.session.access_token;
+    assert.equal(
+      (await mobility(token, { ...profile, avoid: ["desconhecida"] })).status,
+      400,
+    );
+    assert.equal((await mobility(token, profile)).status, 200);
+    assert.ok(!(await auth.signOut()).error);
+    const second = await auth.signUp({ email: other, password: randomUUID() });
+    if (second.error) throw second.error;
+    assert.deepEqual(
+      await (await mobility(second.data.session.access_token)).json(),
+      { profile: null, avoid: [] },
+    );
+    assert.ok(!(await auth.signOut()).error);
+    const wrong = await auth.signInWithPassword({
+      email,
+      password: randomUUID(),
+    });
+    assert.equal(wrong.error?.code, "invalid_credentials");
+    console.log("Senha incorreta recusada");
+    const login = await auth.signInWithPassword({ email, password });
+    if (login.error) throw login.error;
+    assert.equal(login.data.user.id, signup.data.user.id);
+    const saved = await (
+      await mobility(login.data.session.access_token)
+    ).json();
+    assert.deepEqual(saved, {
+      ...profile,
+      avoid: [...profile.avoid, "Subida íngreme"],
+    });
+    console.log("Perfil restaurado após login e isolado por conta");
+    const response = await list(login.data.session.access_token);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), []);
+    console.log("Login e acesso à API OK");
+    assert.ok(!(await auth.signOut({ scope: "local" })).error);
+    assert.ok(!(await auth.getSession()).data.session);
+    console.log("Logout OK");
+  } finally {
+    try {
+      const accounts = [email, other];
+      const data = new Client({
+        host: "127.0.0.1",
+        port: 5432,
+        database: "rota",
+        user: "rota",
+        password: parse(readFileSync(".env")).POSTGRES_PASSWORD,
+      });
+      await data.connect();
+      try {
+        const ids = (
+          await db.query("SELECT id FROM auth.users WHERE email=ANY($1)", [
+            accounts,
+          ])
+        ).rows.map((r) => r.id);
+        await data.query(
+          "DELETE FROM mobility_profiles WHERE owner_id=ANY($1::uuid[])",
+          [ids],
+        );
+      } finally {
+        await data.end();
+      }
+      const result = await db.query(
+        "DELETE FROM auth.users WHERE email=ANY($1)",
+        [accounts],
+      );
+      console.log("Contas temporárias removidas:", result.rowCount);
+    } finally {
+      await db.end();
+    }
+  }
+}
+test().catch((error) => {
+  console.error(error.code, error.message);
+  process.exitCode = 1;
+});

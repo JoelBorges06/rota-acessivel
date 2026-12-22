@@ -7,3 +7,5 @@ dist/
 *.tsbuildinfo
 *.log
 next-env.d.ts
+
+.runtime/

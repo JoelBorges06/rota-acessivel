@@ -1,33 +1,79 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { createClient } from "@supabase/supabase-js";
-import { rank, type Route, type Obstacle, type Point } from "../../src/routing";
+import { AuthClient, createClient } from "@supabase/supabase-js";
+import {
+  rank,
+  terrain,
+  type Terrain,
+  type Route,
+  type Obstacle,
+  type Point,
+} from "../../src/routing";
 import sample from "../../data/salvador.json";
 const MapView = dynamic(() => import("./map"), { ssr: false });
 const pilot = sample as Route[];
-const types = [
-  "Escada",
-  "Rampa danificada",
-  "Travessia sem rampa",
-  "Subida íngreme",
-  "Calçada estreita",
-  "Buraco",
-  "Piso irregular",
-  "Falta de piso tátil",
-  "Travessia sem sinal sonoro",
-];
-const profiles: Record<string, number[]> = {
-  "Sem preferência": [],
-  "Cadeira de rodas": [0, 1, 2, 3, 4, 5, 6],
-  "Bengala ou andador": [0, 1, 2, 3, 5, 6],
-  "Mobilidade reduzida": [0, 3, 5, 6],
-  "Deficiência visual": [5, 6, 7, 8],
-  "Carrinho de bebê": [0, 1, 2, 4, 5, 6],
-};
+function TerrainChart({ data }: { data: Terrain }) {
+  const { levels, start, end, step, peak } = data;
+  const low = Math.min(...levels),
+    high = Math.max(...levels);
+  const x = (i: number) => (300 * i) / (levels.length - 1);
+  const line = levels
+    .map(
+      (h, i) => x(i) + "," + (70 - (62 * (h - low)) / Math.max(10, high - low)),
+    )
+    .join(" ");
+  const meters = (i: number) => Math.round((i * step) / 10) * 10;
+  return (
+    <section className="my-3 rounded-xl bg-slate-50 p-3 text-sm">
+      <h3 className="font-semibold">Perfil de elevação estimado</h3>
+      <svg viewBox="0 0 300 72" className="w-full my-1" aria-hidden="true">
+        <polygon points={"0,72 " + line + " 300,72"} fill="#ccece3" />
+        <polyline points={line} stroke="#006854" strokeWidth="2" fill="none" />
+        <polyline
+          points={line
+            .split(" ")
+            .slice(start, end + 1)
+            .join(" ")}
+          stroke="#b54a07"
+          strokeWidth="3"
+          fill="none"
+        />
+      </svg>
+      <div className="flex justify-between text-xs mb-2">
+        <span>A · {Math.round(levels[0])} m</span>
+        <span>B · {Math.round(levels.at(-1)!)} m</span>
+      </div>
+      {peak >= 1 && (
+        <p>
+          Maior inclinação ·{" "}
+          {levels[end] > levels[start] ? "subida" : "descida"} de cerca de{" "}
+          {Math.round(peak)}% entre {meters(start)} e {meters(end)} m da origem.
+        </p>
+      )}
+      <small className="mt-2">
+        Copernicus GLO-30 · A grade de 30 m inclui prédios e árvores. A
+        inclinação da calçada pode ser diferente.
+      </small>
+    <details><summary className='cursor-pointer py-2'>Fonte da elevação</summary><small>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</small></details></section>
+  );
+}
+import mobility from "../../src/mobility.json";
+const types = mobility.types;
+const profiles: Record<string, number[]> = mobility.profiles;
+const defaults = (name: string) => profiles[name].map((i) => types[i]);
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const auth = url && key ? createClient(url, key) : null;
+const localAuth = process.env.NEXT_PUBLIC_LOCAL_AUTH_URL;
+const auth = localAuth
+  ? new AuthClient({
+      url: localAuth,
+      storageKey: "rota-auth-local",
+      detectSessionInUrl: false,
+    })
+  : url && key
+    ? createClient(url, key).auth
+    : null;
 const api = process.env.NEXT_PUBLIC_API || "http://localhost:3001";
 const localKey = "rota-v1";
 function local() {
@@ -45,7 +91,14 @@ export default function Page() {
     [demo, setDemo] = useState(false),
     [trial, setTrial] = useState<Obstacle[]>([]);
   const [profile, setProfile] = useState("Cadeira de rodas"),
-    [avoid, setAvoid] = useState(types.slice(0, 7));
+    [avoid, setAvoid] = useState(defaults("Cadeira de rodas"));
+  const [account, setAccount] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const active = useRef("");
+  const [retry, setRetry] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [type, setType] = useState("Escada"),
     [draft, setDraft] = useState<Point>(),
     [adding, setAdding] = useState(false);
@@ -53,11 +106,43 @@ export default function Page() {
     [token, setToken] = useState(""),
     [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [register, setRegister] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
   const seq = useRef(0);
   const items = demo ? trial : reports;
+  const [grid, setGrid] = useState<Int16Array | null>(null);
+  const [demError, setDemError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const hasRoutes = routes.length > 0;
+  useEffect(() => {
+    if (!hasRoutes || grid) return;
+    let live = true;
+    setDemError(false);
+    fetch("/salvador-dem.bin", { signal: AbortSignal.timeout(15000) })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const values = new Int16Array(await r.arrayBuffer());
+        if (values.length !== 1621 * 1261) throw Error();
+        if (live) {
+          setGrid(values);
+          select(0);
+        }
+      })
+      .catch(() => {
+        if (live) setDemError(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [hasRoutes, grid, attempt]);
+  const measured = useMemo(
+    () => routes.map((r) => ({ ...r, terrain: terrain(r.path, grid) })),
+    [routes, grid],
+  );
   const ranked = useMemo(
-    () => rank(routes, items, avoid),
-    [routes, items, avoid],
+    () => rank(measured, items, avoid),
+    [measured, items, avoid],
   );
   const current = ranked[selected] || ranked[0];
   async function request(resource: string, method = "GET", body?: unknown) {
@@ -73,11 +158,97 @@ export default function Page() {
     return res.json();
   }
   useEffect(() => {
-    const sub = auth?.auth.onAuthStateChange((_, s) =>
-      setToken(s?.access_token || ""),
-    );
+    const sub = auth?.onAuthStateChange((_, s) => {
+      const id = s?.user.id || "";
+      active.current = id;
+      setAccount(id);
+      setToken(s?.access_token || "");
+    });
     return () => sub?.data.subscription.unsubscribe();
   }, []);
+  useEffect(() => {
+    let live = true;
+    setProfile("Cadeira de rodas");
+    setAvoid(defaults("Cadeira de rodas"));
+    select(0);
+    setFeedback("");
+    setSaving(false);
+    setLoadFailed(false);
+    setLoading(!!account);
+    if (account)
+      request("mobility")
+        .then((data) => {
+          if (!live) return;
+          if (data.profile) {
+            setProfile(data.profile);
+            setAvoid(data.avoid);
+            select(0);
+            setFeedback("Preferências da sua conta aplicadas.");
+          }
+        })
+        .catch(() => {
+          if (live) setLoadFailed(true);
+        })
+        .finally(() => {
+          if (live) setLoading(false);
+        });
+    return () => {
+      live = false;
+    };
+  }, [account, retry]);
+  async function saveProfile() {
+    setSaving(true);
+    try {
+      await request("mobility", "PUT", { profile, avoid });
+      if (active.current === account)
+        setFeedback("Preferências salvas para os próximos trajetos.");
+    } catch {
+      if (active.current === account)
+        setFeedback("Não foi possível salvar. Tente novamente.");
+    } finally {
+      if (active.current === account) setSaving(false);
+    }
+  }
+  function toggle(t: string, label = t, icon?: string) {
+    return (
+      <label key={t} className="route-choice">
+        {icon && (
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d={icon} />
+          </svg>
+        )}
+        <span>{label}</span>
+        <input
+          type="checkbox"
+          checked={avoid.includes(t)}
+          onChange={() => {
+            const next = new Set(avoid);
+            if (next.has(t)) {
+              next.delete(t);
+              if (t === "Ladeira") next.delete("Subida íngreme");
+              if (t === "Subida íngreme") next.delete("Ladeira");
+            } else {
+              next.add(t);
+              if (t === "Ladeira") next.add("Subida íngreme");
+            }
+            setAvoid([...next]);
+            select(0);
+            setFeedback("");
+          }}
+        />
+      </label>
+    );
+  }
   useEffect(() => {
     let live = true;
     setReports([]);
@@ -204,46 +375,90 @@ export default function Page() {
           </span>
         </header>
         <h2 className="font-semibold text-xl mt-5">Planeje seu caminho</h2>
-        <label htmlFor="profile">Como você se desloca?</label>
-        <select
-          id="profile"
-          value={profile}
-          onChange={(e) => {
-            setProfile(e.target.value);
-            select(0);
-            setAvoid(profiles[e.target.value].map((i) => types[i]));
-          }}
-        >
-          {Object.keys(profiles).map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-          <option disabled>Personalizado</option>
-        </select>
-        <details className="my-3">
-          <summary className="cursor-pointer font-medium text-teal-800">
-            Ajustar barreiras prioritárias
-          </summary>
-          {types.map((t) => (
-            <label key={t} className="flex gap-2 items-center">
-              <input
-                style={{ width: 21, minHeight: 21, height: 21 }}
-                type="checkbox"
-                checked={avoid.includes(t)}
-                onChange={() => {
-                  setProfile("Personalizado");
-                  select(0);
-                  setAvoid(
-                    avoid.includes(t)
-                      ? avoid.filter((v) => v !== t)
-                      : [...avoid, t],
-                  );
-                }}
-              />
-              {t}
-            </label>
-          ))}
-          <small>Obras e calçadas bloqueadas sempre contam.</small>
-        </details>
+        <fieldset disabled={loading || saving} className="my-3">
+          <label htmlFor="profile">Como você se desloca?</label>
+          <select
+            id="profile"
+            value={profile}
+            onChange={(e) => {
+              setProfile(e.target.value);
+              setAvoid(defaults(e.target.value));
+              select(0);
+              setFeedback("");
+            }}
+          >
+            {Object.keys(profiles).map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+          <fieldset className="route-options">
+            <legend>O que você quer evitar?</legend>
+            {toggle(
+              "Ladeira",
+              "Ladeiras · preferir trechos planos",
+              "M3 19h18V7L3 19ZM4 11l9-6M8 4l5 1-1 5",
+            )}
+            {toggle("Escada", "Escadas", "M2 20h5v-5h5v-5h5V5h5")}
+            {toggle(
+              "Piso irregular",
+              "Piso irregular",
+              "M2 10l4-4 5 6 5-5 6 5M2 18h4m4 0h4m4 0h4",
+            )}
+            <details>
+              <summary>
+                Outras barreiras{" "}
+                <span>
+                  {
+                    avoid.filter(
+                      (t) =>
+                        !["Ladeira", "Escada", "Piso irregular"].includes(t),
+                    ).length
+                  }{" "}
+                  em uso
+                </span>
+              </summary>
+              {types
+                .filter(
+                  (t) => !["Ladeira", "Escada", "Piso irregular"].includes(t),
+                )
+                .map((t) => toggle(t))}
+            </details>
+            <p className="text-sm">
+              Obras e bloqueios sempre contam. Em Salvador, o relevo estimado
+              ajuda a escolher entre rotas com o mesmo número de barreiras
+              prioritárias.
+            </p>
+          </fieldset>
+          {account && !demo && !loadFailed && (
+            <button
+              type="button"
+              className="w-full mt-2 text-teal-900"
+              onClick={saveProfile}
+            >
+              {loading
+                ? "Carregando perfil…"
+                : saving
+                  ? "Salvando…"
+                  : "Salvar preferências na conta"}
+            </button>
+          )}
+        </fieldset>
+        <div role="status" className="text-sm mb-3">
+          {loadFailed ? (
+            <>
+              Perfil indisponível. Usando ajustes temporários.{" "}
+              <button onClick={() => setRetry(retry + 1)}>
+                Tentar novamente
+              </button>
+            </>
+          ) : demo ? (
+            "Alterações na demonstração não são salvas automaticamente."
+          ) : account ? (
+            feedback
+          ) : (
+            "Entre em Conta para salvar suas preferências."
+          )}
+        </div>
         <div className="bg-slate-50 rounded-xl p-3 text-sm leading-7">
           {["Origem", "Destino"].map((n, i) => (
             <div key={n}>
@@ -283,6 +498,33 @@ export default function Page() {
         <p role="status" className="text-sm py-3">
           {msg}
         </p>
+        {ranked.length > 0 && (
+          <p role="status" className="text-sm mb-2 font-medium">
+            {ranked[0].priority.length
+              ? "Todas as opções têm barreiras prioritárias registradas. Confira os alertas."
+              : "Primeira opção sem barreiras prioritárias registradas. Pode haver obstáculos sem relato."}
+          </p>
+        )}
+        {hasRoutes && (
+          <div role="status" className="text-sm mb-2">
+            {demError ? (
+              <>
+                Elevação indisponível.{" "}
+                <button onClick={() => setAttempt(attempt + 1)}>
+                  Tentar de novo
+                </button>
+              </>
+            ) : !grid ? (
+              "Calculando elevação…"
+            ) : measured.some((r) => !r.terrain) ? (
+              "Cobertura incompleta ou trajeto curto demais. A ordem considera apenas relatos e distância."
+            ) : ranked.length === 1 ? (
+              "Só há um trajeto disponível. Não foi possível comparar alternativas."
+            ) : avoid.includes("Ladeira") ? (
+              "Preferência por trajetos mais planos aplicada."
+            ) : null}
+          </div>
+        )}
         {ranked.map((v, i) => (
           <button
             key={i}
@@ -291,31 +533,44 @@ export default function Page() {
             onClick={() => select(i)}
           >
             <strong>
+              {i === 0 && "Sugerida · "}
               {v.route.min} min · {v.route.m} m
             </strong>
             <small>
               {v.alerts.length} registro(s) · {v.priority.length} prioritário(s)
             </small>
+            {v.route.terrain && (
+              <small>
+                ↑ {Math.round(v.route.terrain.up)} m · ↓{" "}
+                {Math.round(v.route.terrain.down)} m · Inclinação máx. ≈{" "}
+                {Math.round(v.route.terrain.peak)}%
+              </small>
+            )}
           </button>
         ))}
+        {current?.route.terrain && (
+          <TerrainChart data={current.route.terrain} />
+        )}
         {!!current?.alerts.length && (
           <p className="p-3 bg-orange-50 text-orange-900">
             {current.alerts.map((o) => o.type).join(", ")}
           </p>
         )}
-        {demo && (
-          <button
-            className="w-full mb-2"
-            disabled={busy}
-            onClick={() => {
-              setAdding(true);
-              setDraft([-13.00999, -38.5306]);
-              setType("Escada");
-            }}
-          >
-            Testar escada na orla
-          </button>
-        )}
+        {demo &&
+          ["Escada", "Ladeira"].map((barrier) => (
+            <button
+              key={barrier}
+              className="w-full mb-2"
+              disabled={busy}
+              onClick={() => {
+                setAdding(true);
+                setDraft([-13.00999, -38.5306]);
+                setType(barrier);
+              }}
+            >
+              Testar {barrier.toLowerCase()} na orla
+            </button>
+          ))}
         <button
           className="w-full"
           disabled={busy}
@@ -377,16 +632,65 @@ export default function Page() {
           <details>
             <summary>Conta</summary>
             {token ? (
-              <button onClick={() => auth.auth.signOut()}>Sair</button>
+              <button
+                onClick={async () => {
+                  const { error } = await auth.signOut({ scope: "local" });
+                  setNotice(
+                    error ? "Não foi possível sair." : "Você saiu da conta.",
+                  );
+                }}
+              >
+                Sair
+              </button>
             ) : (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  const { error } = await auth.auth.signInWithOtp({
-                    email,
-                    options: { emailRedirectTo: location.origin },
-                  });
-                  say(error ? "Falha no envio." : "Confira seu e-mail.");
+                  const form = e.currentTarget;
+                  setPending(true);
+                  setNotice("");
+                  try {
+                    if (localAuth) {
+                      const password = String(
+                        new FormData(form).get("password"),
+                      );
+                      const credentials = { email: email.trim(), password };
+                      const { data, error } = register
+                        ? await auth.signUp(credentials)
+                        : await auth.signInWithPassword(credentials);
+                      if (error) {
+                        setNotice(
+                          error.status === 400 || error.status === 422
+                            ? register
+                              ? "Confira os dados ou entre com uma conta existente."
+                              : "Confira o e-mail e a senha."
+                            : "Serviço indisponível. Verifique o Supabase local.",
+                        );
+                      } else {
+                        form.reset();
+                        setRegister(false);
+                        setNotice(
+                          data.session
+                            ? "Você entrou na conta."
+                            : "Confira seu e-mail.",
+                        );
+                      }
+                      return;
+                    }
+                    const { error } = await auth.signInWithOtp({
+                      email,
+                      options: { emailRedirectTo: location.origin },
+                    });
+                    setNotice(
+                      error ? "Falha no envio." : "Confira seu e-mail.",
+                    );
+                  } catch {
+                    setNotice(
+                      "Não foi possível conectar ao serviço de acesso.",
+                    );
+                  } finally {
+                    setPending(false);
+                  }
                 }}
               >
                 <label htmlFor="email">E-mail</label>
@@ -397,9 +701,47 @@ export default function Page() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
-                <button>Receber link de acesso</button>
+                {localAuth && (
+                  <>
+                    <label htmlFor="password">
+                      Senha (mínimo de 10 caracteres)
+                    </label>
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      required
+                      minLength={10}
+                      autoComplete={
+                        register ? "new-password" : "current-password"
+                      }
+                    />
+                  </>
+                )}
+                <button disabled={pending}>
+                  {pending
+                    ? "Aguarde…"
+                    : localAuth
+                      ? register
+                        ? "Cadastrar"
+                        : "Entrar"
+                      : "Receber link de acesso"}
+                </button>
+                {localAuth && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setRegister(!register);
+                      setNotice("");
+                    }}
+                  >
+                    {register ? "Já tenho conta" : "Criar conta local"}
+                  </button>
+                )}
               </form>
             )}
+            <p role="status">{notice}</p>
           </details>
         )}
       </aside>

@@ -1,0 +1,11 @@
+{
+  "types": ["Escada", "Rampa danificada", "Travessia sem rampa", "Subida íngreme", "Calçada estreita", "Buraco", "Piso irregular", "Falta de piso tátil", "Travessia sem sinal sonoro", "Ladeira"],
+  "profiles": {
+    "Sem preferência": [],
+    "Cadeira de rodas": [0, 1, 2, 3, 4, 5, 6],
+    "Bengala ou andador": [0, 1, 2, 3, 5, 6],
+    "Mobilidade reduzida": [0, 3, 5, 6],
+    "Deficiência visual": [5, 6, 7, 8],
+    "Carrinho de bebê": [0, 1, 2, 4, 5, 6]
+  }
+}

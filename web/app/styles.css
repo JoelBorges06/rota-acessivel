@@ -69,9 +69,136 @@ label {
   display: block;
   margin: 13px 0 5px;
 }
+.route-options {
+  margin: 20px 0 0;
+  min-width: 0;
+}
+.route-options legend {
+  font-size: 16px;
+  font-weight: 650;
+  margin-bottom: 3px;
+}
+.route-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 7px 0 0;
+  min-height: 50px;
+  padding: 9px 13px;
+  border: 1px solid #bdcdd2;
+  border-radius: 12px;
+  cursor: pointer;
+  line-height: 1.35;
+  font-size: 15px;
+}
+.route-choice svg {
+  flex: none;
+  color: #496676;
+}
+.route-choice input {
+  width: 21px;
+  height: 21px;
+  min-height: 0;
+  margin: 0 0 0 auto;
+  padding: 0;
+  flex: none;
+  accent-color: var(--green);
+}
+.route-choice:hover {
+  border-color: var(--green);
+  background: #f4faf8;
+}
+.route-choice:has(:checked) {
+  background: #e6f7f1;
+  border-color: #13816b;
+  color: #005644;
+}
+.route-choice:has(:checked) svg {
+  color: var(--green);
+}
+.route-choice:has(:focus-visible) {
+  outline: 3px solid #ca570c;
+  outline-offset: 2px;
+}
+.route-choice input:focus-visible {
+  outline: none;
+}
+.route-options summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green);
+  cursor: pointer;
+}
+.route-options summary::-webkit-details-marker {
+  display: none;
+}
+.route-options summary span {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: #edf4f4;
+}
+.route-options summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  margin: 0 8px 4px auto;
+  transform: rotate(45deg);
+}
+.route-options details[open] summary::after {
+  transform: rotate(225deg);
+}
+.route-options details[open] {
+  margin-bottom: 14px;
+}
+.route-options details label {
+  min-height: 44px;
+  margin-top: 5px;
+  font-size: 14px;
+}
+.route-options p {
+  color: #48616c;
+  font-size: 13px;
+  line-height: 1.5;
+}
 .maplibregl-ctrl-group button {
   min-height: 32px;
   border-radius: 0;
+}
+.slope-key {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  background: white;
+  box-shadow: 0 2px 12px #1233;
+  padding: 9px 12px;
+  border-radius: 14px;
+  gap: clamp(8px, 2vw, 24px);
+  font-size: clamp(12px, 1.2vw, 14px);
+  font-weight: 600;
+  pointer-events: none;
+}
+.slope-key span {
+  display: grid;
+  grid-template-columns: 6px auto;
+  column-gap: 6px;
+  white-space: nowrap;
+}
+.slope-key i {
+  grid-row: span 2;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #102f4333;
+}
+.slope-key b {
+  font-weight: 400;
 }
 .pin {
   width: 34px;

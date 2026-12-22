@@ -1,6 +1,25 @@
 export type Point = [number, number];
+export function slopeSegments(
+  route: Route,
+): { path: Point[]; band: "flat" | "moderate" | "steep" | "unknown" }[];
 export type Obstacle = { type: string; p: Point; id?: string };
-export type Route = { path: Point[]; m: number; min: number };
+export type Terrain = {
+  up: number;
+  down: number;
+  peak: number;
+  climb: number;
+  levels: number[];
+  start: number;
+  end: number;
+  step: number;
+};
+export function terrain(path: Point[], grid: Int16Array | null): Terrain | null;
+export type Route = {
+  path: Point[];
+  m: number;
+  min: number;
+  terrain?: Terrain | null;
+};
 export type Result = { route: Route; alerts: Obstacle[]; priority: Obstacle[] };
 export function rank(
   routes: Route[],

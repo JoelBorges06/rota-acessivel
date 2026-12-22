@@ -1,1 +1,24 @@
-{"name":"rota-acessivel","private":true,"version":"0.1.0","workspaces":["web","api"],"scripts":{"test":"node --test test/routing.test.js","web":"npm run dev -w web","api":"npm run dev -w api","check":"npm run check --workspaces","build":"npm run build --workspaces"},"devDependencies":{"typescript":"~5.9.3","@types/node":"^22.0.0","prettier":"^3.6.0"}}
+{
+  "name": "rota-acessivel",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "web",
+    "api"
+  ],
+  "scripts": {
+    "test": "node --test test/routing.test.js",
+    "web": "npm run dev -w web",
+    "api": "npm run dev -w api",
+    "check": "npm run check --workspaces",
+    "build": "npm run build --workspaces",
+    "db:setup": "node scripts/db.cjs",
+    "db:stop": "docker compose stop db"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "geotiff": "^3.0.5",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.3"
+  }
+}

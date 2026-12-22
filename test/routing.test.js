@@ -1,5 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+test("Preferências combinadas evitam ladeiras e escadas registradas", () => {
+  for (const type of ["Escada", "Ladeira", "Subida íngreme"]) {
+    const reports = [{ type, p: [0, 0.005] }];
+    assert.equal(rank([short, long], reports, [])[0].route, short);
+    assert.equal(
+      rank([short, long], reports, ["Escada", "Ladeira", "Subida íngreme"])[0]
+        .route,
+      long,
+    );
+  }
+});
 const { rank, nearby, distanceToSegment } = require("../src/routing");
 const short = {
   path: [
@@ -47,11 +58,82 @@ test("Cada relato conta uma única vez mesmo em curvas", () => {
   assert.equal(nearby([[0, 0], step.p, [0.001, 0.006]], [step]).length, 1);
 });
 
-test('Piloto da Barra troca a rota sem apagar a alternativa', () => {
-  const routes = require('../data/salvador.json')
-  const items = [{type: 'Escada', p: [-13.00999, -38.5306]}]
-  const sorted = rank(routes, items, ['Escada'])
-  assert.deepEqual(sorted.map(item => item.route.m), [1201,1091])
-  assert.deepEqual(sorted.map(item => item.priority.length), [0,1])
-  assert.equal(rank(routes,items,[])[0].route.m,1091)
-})
+test("Piloto da Barra troca a rota sem apagar a alternativa", () => {
+  const routes = require("../data/salvador.json");
+  const items = [{ type: "Escada", p: [-13.00999, -38.5306] }];
+  const sorted = rank(routes, items, ["Escada"]);
+  assert.deepEqual(
+    sorted.map((item) => item.route.m),
+    [1201, 1091],
+  );
+  assert.deepEqual(
+    sorted.map((item) => item.priority.length),
+    [0, 1],
+  );
+  assert.equal(rank(routes, items, [])[0].route.m, 1091);
+});
+
+test("Relevo da Barra com dados Copernicus e sentido inverso", () => {
+  const { terrain } = require("../src/routing");
+  const grid = new Int16Array(
+    require("node:fs").readFileSync("web/public/salvador-dem.bin").buffer,
+  );
+  const pilot = require("../data/salvador.json");
+  for (const route of pilot) {
+    const t = terrain(route.path, grid);
+    assert.ok(t.peak > 10 && t.peak < 12);
+    const back = terrain([...route.path].reverse(), grid);
+    assert.ok(Math.abs(t.up - back.down) < 0.1);
+  }
+  assert.equal(terrain(short.path, grid), null);
+  assert.equal(
+    terrain(
+      [
+        [-13, -38.5],
+        [-13.0001, -38.5],
+      ],
+      grid,
+    ),
+    null,
+  );
+});
+test("Rota plana, preferência desligada, barreiras e cobertura incompleta", () => {
+  const hill = { ...short, terrain: { peak: 13, climb: 13, up: 25, down: 12 } };
+  const flat = { ...long, terrain: { peak: 2, climb: 2, up: 5, down: 2 } };
+  assert.equal(rank([hill, flat], [], ["Ladeira"])[0].route, flat);
+  assert.equal(rank([hill, flat], [], ["Subida íngreme"])[0].route, flat);
+  assert.equal(rank([hill, flat], [], [])[0].route, hill);
+  assert.equal(rank([hill, long], [], ["Ladeira"])[0].route, hill);
+  assert.equal(
+    rank(
+      [hill, flat],
+      [{ type: "Escada", p: [0.001, 0.005] }],
+      ["Ladeira", "Escada"],
+    )[0].route,
+    hill,
+  );
+});
+
+test("Cores da Barra preservam curvas e continuidade nas duas rotas", () => {
+  const { terrain, slopeSegments } = require("../src/routing");
+  const grid = new Int16Array(
+    require("node:fs").readFileSync("web/public/salvador-dem.bin").buffer,
+  );
+  for (const route of require("../data/salvador.json")) {
+    const pieces = slopeSegments({
+      ...route,
+      terrain: terrain(route.path, grid),
+    });
+    assert.deepEqual(
+      new Set(pieces.map((p) => p.band)),
+      new Set(["flat", "moderate", "steep"]),
+    );
+    assert.deepEqual(pieces[0].path[0], route.path[0]);
+    assert.deepEqual(pieces.at(-1).path.at(-1), route.path.at(-1));
+    for (let i = 1; i < pieces.length; i++)
+      assert.deepEqual(pieces[i].path[0], pieces[i - 1].path.at(-1));
+    const vertices = pieces.flatMap((p) => p.path);
+    assert.ok(route.path.every((p) => vertices.includes(p)));
+    assert.equal(slopeSegments(route)[0].band, "unknown");
+  }
+});

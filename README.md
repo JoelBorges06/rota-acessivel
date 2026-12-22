@@ -14,6 +14,10 @@ Abra http://localhost:3000 e selecione **Testar exemplo em Salvador**. Com o per
 
 Para testar outro trajeto, saia do exemplo, aproxime o mapa, clique na origem e no destino e calcule. Em **Registrar obstáculo**, toque na posição da barreira, escolha o tipo e salve. Os registros locais ficam no navegador. A seleção de perfil é temporária. Se o roteador retornar uma opção única, só será possível exibir alertas.
 
+## Preferências de mobilidade
+
+Ao entrar, escolha um perfil, ajuste as barreiras e clique em **Salvar preferências na conta**. Cada ajuste reordena os trajetos imediatamente. O próximo login restaura a última seleção salva. Sem login, a seleção é temporária. Para testar, escolha **Sem preferência**, ative **Ladeiras · preferir trechos planos** e use **Testar ladeira na orla** na demonstração. A opção inclui relatos de subida íngreme. A inclinação é estimada. Relatos podem estar incompletos.
+
 ## Arquitetura
 
 - web — Next.js, React, TypeScript, Tailwind e MapLibre GL JS. Mapa raster do OpenStreetMap. O serviço público de pedestres OSRM recebe as coordenadas e fornece as alternativas. A demonstração usa geometrias pré-calculadas de Salvador. O mapa exige internet e WebGL.
@@ -26,11 +30,17 @@ Para testar outro trajeto, saia do exemplo, aproxime o mapa, clique na origem e 
 
 ## API e conta opcional
 
-1. Copie .env.example para .env e defina uma senha exclusiva de desenvolvimento. Copie api/.env.example para api/.env e configure DATABASE_URL com a mesma senha codificada para URL. Não inclua segredos no Git.
-2. Instale Docker com Compose e execute `docker compose up -d --wait`. Os scripts de inicialização só rodam em volumes novos.
-3. Crie um projeto Supabase com acesso por link de e-mail e cadastre http://localhost:3000 como redirecionamento. Use a URL e a chave publicável em api/.env e em web/.env.local, conforme web/.env.example. Nunca coloque uma chave administrativa no cliente.
-4. Execute `npm run api` em outro terminal e reinicie a web. Verifique http://127.0.0.1:3001/health. Para usar a conta, expanda **Conta**. Sem configuração, a API privada responde 503.
-5. Para testar o banco no PowerShell, execute `Get-Content test/pilot.sql | docker compose exec -T db psql -U rota -d rota -v ON_ERROR_STOP=1`. O teste reverte os dados.
+1. Abra o Docker Desktop em modo Linux. Com as dependências instaladas (npm ci), rode `npm run db:setup` na raiz. O comando cria .env e api/.env se ausentes, inicia o PostgreSQL em 127.0.0.1:5432, configura PostGIS e pgRouting e testa o desvio com a conta rota_api. A senha de cada conta é gerada localmente. Não envie esses arquivos ao GitHub.
+2. Para interromper sem apagar o volume use `npm run db:stop`. Reexecute `npm run db:setup` para iniciar e verificar. Preserve as credenciais do volume existente.
+3. Para login, adicione a URL e a chave publicável do Supabase em api/.env e web/.env.local conforme os exemplos, mantendo DATABASE_URL. Configure http://localhost:3000 como redirecionamento no Supabase. Use `npm run api` em outro terminal e reinicie a web.
+
+## Supabase Auth local no Windows
+
+Com o Docker ativo e o banco já preparado, execute `Iniciar-Auth.cmd` e aguarde a confirmação. Em seguida abra `Iniciar-API.cmd` e `Iniciar-Mapa.cmd`. Mantenha as duas janelas abertas. Use http://localhost:3000 fora do exemplo de Salvador. Em **Conta**, escolha **Criar conta local**, informe um e-mail e uma senha de pelo menos 10 caracteres e clique em **Cadastrar**. O cadastro inicia a sessão automaticamente.
+
+Para repetir o teste de integração com a API ativa, rode `node test/auth-local.cjs` na raiz. O teste cria uma conta temporária e a remove ao terminar.
+
+O modo local tem prioridade quando LOCAL_AUTH_URL e NEXT_PUBLIC_LOCAL_AUTH_URL estão configuradas. É apenas para desenvolvimento, com confirmação automática e sem envio de e-mail. Para usar o serviço em nuvem, remova essas duas variáveis, siga o passo 3 acima e reinicie a API e a interface.
 
 ## Aplicativo móvel
 
@@ -40,3 +50,11 @@ Na pasta mobile execute `npm install`. Defina EXPO_PUBLIC_WEB_URL no arquivo mob
 
 Validar o percurso em campo, rotas por teclado e leitor de tela, consentimento, moderação e validade dos relatos. Os servidores públicos são para desenvolvimento de baixo volume. Prever infraestrutura própria para operação. Fontes dos dados: [OpenStreetMap e colaboradores](https://www.openstreetmap.org/copyright), [OSRM da FOSSGIS](https://routing.openstreetmap.de/). Coordenadas internas usam latitude e longitude. MapLibre e PostGIS usam longitude e latitude.
 
+
+## Elevação de Salvador
+
+O navegador usa web/public/salvador-dem.bin (4 MB) sem enviar coordenadas a um serviço de elevação. A grade cobre de 12,70° a 13,05° S e 38,70° a 38,25° O. Para regenerar, baixe os dois arquivos de https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S13_00_W039_00_DEM/Copernicus_DSM_COG_10_S13_00_W039_00_DEM.tif (substitua S13 por S14 em ambos os pontos para o segundo arquivo). Salve em .runtime/13.tif e .runtime/14.tif e rode node scripts/terrain.mjs.
+
+Amostragem bilinear até 30 m, suavização de três pontos e inclinação em janelas de aproximadamente 90 m. A preferência por ladeiras usa a inclinação máxima absoluta e o desnível acumulado, com peso de 10 m por ponto percentual arredondado. Subida íngreme penaliza apenas aclives acima de 8% arredondados. São critérios de ordenação, sem garantia de acessibilidade. A comparação só ocorre se todas as alternativas tiverem dados e entre 90 m e 100 km. A classificação é da interface, sem alterar o endpoint de demonstração do pgRouting.
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

@@ -5,6 +5,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Headers,
   UnauthorizedException,
@@ -15,13 +16,19 @@ import {
 } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { Pool } from "pg";
-import { createClient } from "@supabase/supabase-js";
+import { AuthClient, createClient } from "@supabase/supabase-js";
 const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DATABASE_URL } = process.env;
-const auth =
-  SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
+const auth = process.env.LOCAL_AUTH_URL
+  ? new AuthClient({
+      url: process.env.LOCAL_AUTH_URL,
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    })
+  : SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
     ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
         auth: { persistSession: false },
-      })
+      }).auth
     : null;
 const pool = new Pool({
   connectionString: DATABASE_URL,
@@ -31,12 +38,47 @@ async function owner(header: string) {
   if (!auth || !DATABASE_URL)
     throw new ServiceUnavailableException("Configure Supabase e PostgreSQL");
   if (!header?.startsWith("Bearer ")) throw new UnauthorizedException();
-  const { data, error } = await auth.auth.getUser(header.slice(7));
+  const { data, error } = await auth.getUser(header.slice(7));
   if (error || !data.user) throw new UnauthorizedException();
   return data.user.id;
 }
+const { profiles, types } = require("../../src/mobility.json");
 @Controller()
 class Api {
+  @Get("mobility")
+  async mobility(@Headers("authorization") token: string) {
+    const user = await owner(token);
+    const { rows } = await pool.query(
+      "SELECT profile, avoid FROM mobility_profiles WHERE owner_id=$1",
+      [user],
+    );
+    return rows[0] ?? { profile: null, avoid: [] };
+  }
+
+  @Put("mobility")
+  async saveMobility(
+    @Headers("authorization") token: string,
+    @Body() data: { profile: string; avoid: string[] },
+  ) {
+    const user = await owner(token);
+    if (
+      typeof data?.profile !== "string" ||
+      !Object.hasOwn(profiles, data.profile) ||
+      !Array.isArray(data.avoid) ||
+      data.avoid.length > types.length ||
+      data.avoid.some((t) => !types.includes(t))
+    )
+      throw new BadRequestException();
+    const avoid = new Set(data.avoid);
+    if (avoid.has("Ladeira")) avoid.add("Subida íngreme");
+    const { rows } = await pool.query(
+      `INSERT INTO mobility_profiles(owner_id,profile,avoid) VALUES ($1,$2,$3)
+       ON CONFLICT(owner_id) DO UPDATE SET profile=EXCLUDED.profile,avoid=EXCLUDED.avoid
+       RETURNING profile,avoid`,
+      [user, data.profile, [...avoid]],
+    );
+    return rows[0];
+  }
   @Get("health") health() {
     return { status: "ok", configured: !!(auth && DATABASE_URL) };
   }

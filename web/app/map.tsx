@@ -1,6 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import ml from "maplibre-gl";
+import { slopeSegments } from "../../src/routing";
+const colors = {
+  flat: "#00864d",
+  moderate: "#ffcd16",
+  steep: "#d51e35",
+  unknown: "#52657b",
+};
 import type { Point, Obstacle, Route } from "../../src/routing";
 type Props = {
   points: Point[];
@@ -50,14 +57,29 @@ export default function MapView({ points, items, route, onPick }: Props) {
         data: { type: "FeatureCollection", features: [] },
       });
       for (const [id, width, color] of [
-        ["outline", 11, "#fff"],
-        ["path", 7, "#007564"],
+        ["outline", 12, "#fff"],
+        ["edge", 9, "#23384b"],
+        ["path", 7, null],
       ] as const)
         m.addLayer({
           id,
           type: "line",
           source: "way",
-          paint: { "line-color": color, "line-width": width },
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": color ?? [
+              "match",
+              ["get", "band"],
+              "flat",
+              colors.flat,
+              "moderate",
+              colors.moderate,
+              "steep",
+              colors.steep,
+              colors.unknown,
+            ],
+            "line-width": width,
+          },
         });
       setMap(m);
     });
@@ -84,21 +106,27 @@ export default function MapView({ points, items, route, onPick }: Props) {
   }, [map, items, points]);
   useEffect(() => {
     if (!map) return;
-    map
-      .getSource<ml.GeoJSONSource>("way")
-      ?.setData(
-        route
-          ? {
-              type: "Feature",
-              properties: {},
-              geometry: { type: "LineString", coordinates: route.path.map(ll) },
-            }
-          : { type: "FeatureCollection", features: [] },
-      );
+    map.getSource<ml.GeoJSONSource>("way")?.setData({
+      type: "FeatureCollection",
+      features: route
+        ? slopeSegments(route).map(({ band, path }) => ({
+            type: "Feature" as const,
+            properties: { band },
+            geometry: {
+              type: "LineString" as const,
+              coordinates: path.map(ll),
+            },
+          }))
+        : [],
+    });
     const b = new ml.LngLatBounds();
     if (route) {
       route.path.forEach((p) => b.extend(ll(p)));
-      map.fitBounds(b, { padding: 65, maxZoom: 17, duration: 450 });
+      map.fitBounds(b, {
+        padding: { top: 40, left: 36, right: 56, bottom: 104 },
+        maxZoom: 17,
+        duration: 450,
+      });
     } else if (!points.length)
       map.fitBounds(
         [
@@ -111,10 +139,44 @@ export default function MapView({ points, items, route, onPick }: Props) {
   return (
     <div className="mapbox relative h-full min-w-0">
       <div
-        style={{position:"absolute",inset:0,width:"100%",height:"100%"}}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+        }}
         ref={container}
         aria-label="Mapa do Brasil"
       />
+      {route && !error && (
+        <div
+          className="slope-key"
+          aria-label="Inclinação estimada"
+          role="group"
+        >
+          {route.terrain ? (
+            <>
+              <span>
+                <i style={{ background: colors.flat }} />
+                Plano <b>&lt; 3%</b>
+              </span>
+              <span>
+                <i style={{ background: colors.moderate }} />
+                Moderado <b>3 a 8%</b>
+              </span>
+              <span>
+                <i style={{ background: colors.steep }} />
+                Íngreme <b>&gt; 8%</b>
+              </span>
+            </>
+          ) : (
+            <span>
+              <i style={{ background: colors.unknown }} />
+              Sem estimativa de inclinação
+            </span>
+          )}
+        </div>
+      )}
       {error && (
         <p className="relative bg-white p-4">
           Mapa indisponível. Verifique o suporte a WebGL.
@@ -123,4 +185,3 @@ export default function MapView({ points, items, route, onPick }: Props) {
     </div>
   );
 }
-
