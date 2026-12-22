@@ -1,7 +1,10 @@
 export type Point = [number, number];
-export function slopeSegments(
-  route: Route,
-): ({ path: Point[] } & (
+export function navigationProgress(
+  path: Point[],
+  point: Point,
+  accuracy: number,
+): string;
+export function slopeSegments(route: Route): ({ path: Point[] } & (
   | { band: "unknown" }
   | {
       band: "flat" | "moderate" | "steep";

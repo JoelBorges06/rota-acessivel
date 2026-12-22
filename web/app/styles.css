@@ -51,7 +51,9 @@ button:disabled {
   color: #005644;
   border-color: #a0d3c3;
 }
-.location-button:hover { border-color: var(--green); }
+.location-button:hover {
+  border-color: var(--green);
+}
 .primary,
 .primary:hover {
   background: var(--green);
@@ -229,6 +231,39 @@ label {
 }
 .slope-key b {
   font-weight: 400;
+}
+.nav-panel {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 66px);
+  background: white;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.35;
+  box-shadow: 0 2px 12px #1233;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.nav-panel > div {
+  padding: 5px 8px;
+}
+.nav-panel button {
+  padding: 8px 11px;
+}
+.live-position {
+  width: 23px;
+  height: 23px;
+  background: #1562dd;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 10px #226bff38,
+    0 1px 6px #102f4399;
+  z-index: 1;
+  pointer-events: none;
 }
 .pin {
   width: 34px;

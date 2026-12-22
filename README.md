@@ -14,6 +14,12 @@ Abra http://localhost:3000 e selecione **Testar exemplo em Salvador**. Com o per
 
 Para testar outro trajeto, saia do exemplo, aproxime o mapa, clique na origem e no destino e calcule. Em **Registrar obstáculo**, toque na posição da barreira, escolha o tipo e salve. Os registros locais ficam no navegador. A seleção de perfil é temporária. Se o roteador retornar uma opção única, só será possível exibir alertas.
 
+## Navegação em tempo real
+
+Depois de calcular uma rota, escolha o trajeto e toque em **Iniciar navegação** no mapa. Autorize a localização em HTTPS ou localhost e mantenha a página aberta em primeiro plano. O ponto azul acompanha as atualizações do dispositivo. Arraste o mapa para explorar e toque em **Recentrar** para voltar a seguir a posição. **Encerrar**, limpar ou trocar o trajeto interrompe o acompanhamento. O aplicativo não grava o histórico das posições.
+
+A distância restante usa o ponto mais próximo na linha da rota e pode variar em cruzamentos. Se a precisão informada for pior que 50 m, o painel avisa que a localização é imprecisa. O aviso de desvio não recalcula o percurso. Não há instruções de voz nem rastreamento em segundo plano.
+
 ## Preferências de mobilidade
 
 Ao entrar, escolha um perfil, ajuste as barreiras e clique em **Salvar preferências na conta**. Cada ajuste reordena os trajetos imediatamente. O próximo login restaura a última seleção salva. Sem login, a seleção é temporária. Para testar, escolha **Sem preferência**, ative **Ladeiras · preferir trechos planos** e use **Testar ladeira na orla** na demonstração. A opção inclui relatos de subida íngreme. A inclinação é estimada. Relatos podem estar incompletos.

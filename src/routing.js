@@ -3,7 +3,7 @@
   const always = new Set(["Obra na via", "Calçada bloqueada"]);
   const radians = Math.PI / 180;
 
-  function distanceToSegment(point, a, b) {
+  function project(point, a, b) {
     const north = 6371008.8 * radians;
     const east = north * Math.cos(point[0] * radians);
     const x = (a[1] - point[1]) * east;
@@ -13,7 +13,38 @@
     const length2 = dx * dx + dy * dy;
     const fraction = length2 ? -(x * dx + y * dy) / length2 : 0;
     const t = Math.max(0, Math.min(1, fraction));
-    return Math.hypot(x + t * dx, y + t * dy);
+    return {
+      distance: Math.hypot(x + t * dx, y + t * dy),
+      fraction: t,
+      length: Math.sqrt(length2),
+    };
+  }
+
+  function distanceToSegment(point, a, b) {
+    return project(point, a, b).distance;
+  }
+
+  function navigationProgress(path, point, accuracy) {
+    let nearest = Infinity,
+      remaining = 0,
+      total = 0;
+    for (let i = path.length - 1; i > 0; i--) {
+      const { distance, fraction, length } = project(
+        point,
+        path[i - 1],
+        path[i],
+      );
+      if (distance <= nearest) {
+        nearest = distance;
+        remaining = total + (1 - fraction) * length;
+      }
+      total += length;
+    }
+    if (accuracy > 50) return "Localização imprecisa";
+    if (nearest > Math.max(30, accuracy)) return "Fora da rota";
+    if (remaining <= 20 && accuracy <= 20 && nearest <= 20)
+      return "Perto do destino";
+    return "Restam cerca de " + Math.round(remaining) + " m";
   }
 
   function nearby(path, records, radius = 25) {
@@ -169,6 +200,7 @@
   }
 
   const api = {
+    navigationProgress,
     distanceToSegment,
     nearby,
     evaluate,

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import ml from "maplibre-gl";
+import Navigation from "./navigation";
 import { slopeSegments } from "../../src/routing";
 const colors = {
   flat: "#00864d",
@@ -131,9 +132,13 @@ export default function MapView({
           }))
         : [],
     });
+  }, [map, route]);
+  const path = route?.path;
+  useEffect(() => {
+    if (!map) return;
     const b = new ml.LngLatBounds();
-    if (route) {
-      route.path.forEach((p) => b.extend(ll(p)));
+    if (path) {
+      path.forEach((p) => b.extend(ll(p)));
       map.fitBounds(b, {
         padding: { top: 40, left: 36, right: 56, bottom: 104 },
         maxZoom: 17,
@@ -155,7 +160,7 @@ export default function MapView({
           duration: 350,
         });
     }
-  }, [route, map, points]);
+  }, [path, map, points]);
   useEffect(() => {
     if (!map) return;
     const popup = new ml.Popup({
@@ -233,6 +238,7 @@ export default function MapView({
         ref={container}
         aria-label="Mapa de trajetos"
       />
+      {map && path && !error && <Navigation map={map} path={path} />}
       {route && !error && (
         <div
           className="slope-key"

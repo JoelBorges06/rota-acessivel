@@ -168,3 +168,22 @@ test("Trechos separam sentidos da mesma cor e preservam a distância", () => {
     assert.ok(Math.abs(p.meters - back[i].meters) < 0.01);
   });
 });
+
+test("Navegação acompanha avanço, retorno, desvio e precisão do GPS", () => {
+  const { navigationProgress: progress } = require("../src/routing");
+  const path = [
+    [0, 0],
+    [0, 0.005],
+    [0, 0.005],
+    [0, 0.01],
+  ];
+  assert.equal(progress(path, [0, 0.002], 8), "Restam cerca de 890 m");
+  assert.equal(progress(path, [0, 0.008], 8), "Restam cerca de 222 m");
+  assert.equal(progress(path, [0.001, 0.006], 8), "Fora da rota");
+  assert.equal(progress(path, [0, 0.01], 85), "Localização imprecisa");
+  assert.equal(progress(path, [0, 0.00995], 8), "Perto do destino");
+  assert.equal(
+    progress(path.toReversed(), [0, 0.008], 8),
+    "Restam cerca de 890 m",
+  );
+});
