@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import Address from "./address";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
 import {
@@ -55,7 +56,15 @@ function TerrainChart({ data }: { data: Terrain }) {
         Copernicus GLO-30 · A grade de 30 m inclui prédios e árvores. A
         inclinação da calçada pode ser diferente.
       </small>
-    <details><summary className='cursor-pointer py-2'>Fonte da elevação</summary><small>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</small></details></section>
+      <details>
+        <summary className="cursor-pointer py-2">Fonte da elevação</summary>
+        <small>
+          produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and ©
+          Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by
+          the European Union and ESA; all rights reserved.
+        </small>
+      </details>
+    </section>
   );
 }
 import mobility from "../../src/mobility.json";
@@ -84,7 +93,8 @@ function local() {
   }
 }
 export default function Page() {
-  const [points, setPoints] = useState<Point[]>([]),
+  const [fieldKeys, setFieldKeys] = useState([0, 0]);
+  const [points, setPoints] = useState<(Point | null)[]>([null, null]),
     [routes, setRoutes] = useState<Route[]>([]),
     [selected, select] = useState(0);
   const [reports, setReports] = useState<Obstacle[]>([]),
@@ -102,7 +112,9 @@ export default function Page() {
   const [type, setType] = useState("Escada"),
     [draft, setDraft] = useState<Point>(),
     [adding, setAdding] = useState(false);
-  const [msg, say] = useState("Amplie o mapa e toque na origem e no destino."),
+  const [msg, say] = useState(
+      "Busque os endereços ou marque os pontos no mapa.",
+    ),
     [token, setToken] = useState(""),
     [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -271,12 +283,28 @@ export default function Page() {
     setTrial([]);
     setDemo(example);
     select(0);
-    setPoints(example ? [pilot[0].path[0], pilot[0].path.at(-1)!] : []);
+    setFieldKeys((keys) => keys.map((k) => k + 1));
+    setPoints(
+      example ? [pilot[0].path[0], pilot[0].path.at(-1)!] : [null, null],
+    );
     setRoutes(example ? pilot : []);
     say(
       example
         ? "Exemplo de Salvador. Registros temporários."
-        : "Amplie o mapa e toque na origem e no destino.",
+        : "Busque os endereços ou marque os pontos no mapa.",
+    );
+  }
+  function choose(index: number, p: Point | null) {
+    const next = points.map((old, i) => (i === index ? p : old));
+    setPoints(next);
+    setRoutes([]);
+    select(0);
+    say(
+      !next[0]
+        ? "Escolha a origem."
+        : !next[1]
+          ? "Escolha o destino."
+          : "Calcule o percurso entre A e B.",
     );
   }
   function pick(p: Point) {
@@ -284,20 +312,17 @@ export default function Page() {
       setDraft(p);
       return;
     }
-    if (points.length >= 2 || busy) return;
-    setPoints([...points, p]);
-    say(
-      points.length
-        ? "Calcule o percurso entre A e B."
-        : "Agora marque o destino.",
-    );
+    const index = points.indexOf(null);
+    if (index < 0 || busy) return;
+    setFieldKeys((keys) => keys.map((k, i) => (i === index ? k + 1 : k)));
+    choose(index, p);
   }
   async function calculate() {
     const n = ++seq.current;
     setBusy(true);
     say("Calculando…");
     try {
-      const coords = points.map(([y, x]) => x + "," + y).join(";");
+      const coords = points.map((p) => p![1] + "," + p![0]).join(";");
       const res = await fetch(
         "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" +
           coords +
@@ -375,6 +400,42 @@ export default function Page() {
           </span>
         </header>
         <h2 className="font-semibold text-xl mt-5">Planeje seu caminho</h2>
+        {!demo && (
+          <section aria-label="Endereços em Salvador">
+            {points.map((p, i) => (
+              <Address
+                key={i + "-" + fieldKeys[i]}
+                index={i}
+                point={p}
+                disabled={busy || adding}
+                choose={(value) => choose(i, value)}
+              />
+            ))}
+            <small className="mt-2">
+              Busca em Salvador e região via Nominatim ·{" "}
+              <a
+                className="underline"
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+              >
+                © OpenStreetMap
+              </a>
+            </small>
+            <div className="flex gap-2 my-3">
+              <button
+                className="primary flex-1"
+                disabled={busy || adding || points.includes(null)}
+                onClick={calculate}
+              >
+                Calcular rota
+              </button>
+              <button disabled={busy} onClick={() => reset(false)}>
+                Limpar
+              </button>
+            </div>
+          </section>
+        )}
         <fieldset disabled={loading || saving} className="my-3">
           <label htmlFor="profile">Como você se desloca?</label>
           <select
@@ -459,33 +520,21 @@ export default function Page() {
             "Entre em Conta para salvar suas preferências."
           )}
         </div>
-        <div className="bg-slate-50 rounded-xl p-3 text-sm leading-7">
-          {["Origem", "Destino"].map((n, i) => (
-            <div key={n}>
-              <strong>{i ? "B" : "A"} · </strong>
-              {demo
-                ? i
-                  ? "Morro do Cristo"
-                  : "Farol da Barra"
-                : points[i]?.map((v) => v.toFixed(5)).join(", ") ||
-                  n + " no mapa"}
+        {demo && (
+          <>
+            <div className="bg-slate-50 rounded-xl p-3 text-sm leading-7">
+              <div>A · Farol da Barra</div>
+              <div>B · Morro do Cristo</div>
             </div>
-          ))}
-        </div>
-        <div className="flex gap-2 my-3">
-          <button
-            className="primary flex-1"
-            disabled={busy || (!demo && points.length < 2)}
-            onClick={() => (demo ? reset(false) : calculate())}
-          >
-            {demo ? "Sair da demonstração" : "Calcular rota"}
-          </button>
-          {!demo && (
-            <button disabled={busy} onClick={() => reset(false)}>
-              Limpar
+            <button
+              className="primary w-full my-3"
+              disabled={busy}
+              onClick={() => reset(false)}
+            >
+              Sair da demonstração
             </button>
-          )}
-        </div>
+          </>
+        )}
         {!demo && (
           <button
             className="w-full text-teal-800"

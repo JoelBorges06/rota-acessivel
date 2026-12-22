@@ -10,13 +10,14 @@ const colors = {
 };
 import type { Point, Obstacle, Route } from "../../src/routing";
 type Props = {
-  points: Point[];
+  points: (Point | null)[];
   items: Obstacle[];
   route?: Route;
   adding: boolean;
   onPick: (p: Point) => void;
 };
 const ll = ([y, x]: Point): Point => [x, y];
+const salvador = { center: [-38.47, -12.975] as Point, zoom: 12 };
 export default function MapView({
   points,
   items,
@@ -49,8 +50,7 @@ export default function MapView({
           },
           layers: [{ id: "streets", type: "raster", source: "osm" }],
         },
-        center: [-53, -14],
-        zoom: 3,
+        ...salvador,
       });
     } catch {
       setError(true);
@@ -94,11 +94,17 @@ export default function MapView({
   useEffect(() => {
     if (!map) return;
     const markers = [
-      ...points.map((p, i) => ({
-        p,
-        text: i ? "B" : "A",
-        title: i ? "Destino" : "Origem",
-      })),
+      ...points.flatMap((p, i) =>
+        p
+          ? [
+              {
+                p,
+                text: i ? "B" : "A",
+                title: i ? "Destino" : "Origem",
+              },
+            ]
+          : [],
+      ),
       ...items.map((o) => ({ p: o.p, text: "!", title: o.type })),
     ].map((o) => {
       const el = document.createElement("span");
@@ -133,14 +139,22 @@ export default function MapView({
         maxZoom: 17,
         duration: 450,
       });
-    } else if (!points.length)
-      map.fitBounds(
-        [
-          [-74, -34],
-          [-34, 6],
-        ],
-        { padding: 20, duration: 0 },
-      );
+    } else {
+      const placed = points.filter((p): p is Point => !!p);
+      if (!placed.length) map.jumpTo(salvador);
+      else if (placed.length === 1)
+        map.easeTo({
+          center: ll(placed[0]),
+          zoom: Math.max(14, map.getZoom()),
+          duration: 350,
+        });
+      else
+        map.fitBounds([ll(placed[0]), ll(placed[1])], {
+          padding: 48,
+          maxZoom: 17,
+          duration: 350,
+        });
+    }
   }, [route, map, points]);
   useEffect(() => {
     if (!map) return;
@@ -217,7 +231,7 @@ export default function MapView({
           height: "100%",
         }}
         ref={container}
-        aria-label="Mapa do Brasil"
+        aria-label="Mapa de trajetos"
       />
       {route && !error && (
         <div
