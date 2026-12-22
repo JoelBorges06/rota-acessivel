@@ -2,6 +2,36 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
 
 type Place = { label: string; point: Point };
+async function findPlaces(query: string) {
+  if (!process.env.NEXT_PUBLIC_PAGES_PATH)
+    return fetch("/enderecos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: query }),
+    });
+  const params = new URLSearchParams({
+    q: query.trim(),
+    bbox: "-38.7,-13.05,-38.25,-12.7",
+    limit: "6",
+  });
+  const res = await fetch("https://photon.komoot.io/api/?" + params, {
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) return res;
+  const { features } = await res.json();
+  const places: Place[] = [];
+  for (const { properties: p, geometry } of features) {
+    const [lon, lat] = geometry.coordinates;
+    const label = [
+      ...new Set(
+        [p.name, p.street, p.housenumber, p.district, p.city].filter(Boolean),
+      ),
+    ].join(", ");
+    if (label && Number.isFinite(lat) && Number.isFinite(lon))
+      places.push({ label, point: [lat, lon] });
+  }
+  return Response.json(places);
+}
 export default function Address({
   index,
   point,
@@ -92,11 +122,7 @@ export default function Address({
     setResults([]);
     setMessage("Buscando…");
     try {
-      const res = await fetch("/enderecos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ q: text }),
-      });
+      const res = await findPlaces(text);
       if (res.status === 429) {
         if (n === seq.current)
           setMessage("Aguarde alguns segundos e tente novamente.");

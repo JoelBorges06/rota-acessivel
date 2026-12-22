@@ -1,0 +1,95 @@
+name: Publicar piloto e gerar APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pilot.yml"
+permissions:
+  contents: read
+concurrency:
+  group: piloto-salvador
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Exportar mapa público sem API local
+        env:
+          NEXT_PUBLIC_PAGES_PATH: /rota-acessivel
+        run: |
+          mv web/app/enderecos "$RUNNER_TEMP/enderecos"
+          npm run build -w web
+          test -s web/out/salvador-dem.bin
+          test -s web/out/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/out
+  deploy:
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
+  android:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_WEB_URL: https://joelborges06.github.io/rota-acessivel/
+      NODE_ENV: production
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci --include=dev
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compilar APK de teste com assinatura temporária
+        run: |
+          cd android
+          keytool -genkeypair -noprompt -keystore test.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Rota Acessivel Teste"
+          mv test.keystore app/debug.keystore
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk ../Rota-Acessivel.apk
+          cd ..
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose Rota-Acessivel.apk
+          "$tools/aapt" dump badging Rota-Acessivel.apk | grep "package: name='com.joelborges06.rotaacessivel'"
+          sha256sum Rota-Acessivel.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rota-Acessivel-Android
+          path: |
+            mobile/Rota-Acessivel.apk
+            mobile/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error

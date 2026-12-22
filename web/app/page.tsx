@@ -110,6 +110,7 @@ const auth = localAuth
     : null;
 const api = process.env.NEXT_PUBLIC_API || "http://localhost:3001";
 const localKey = "rota-v1";
+const pages = process.env.NEXT_PUBLIC_PAGES_PATH || "";
 function local() {
   try {
     return JSON.parse(localStorage.getItem(localKey) || "[]") as Obstacle[];
@@ -187,7 +188,7 @@ export default function Page() {
     if (!hasRoutes || grid) return;
     let live = true;
     setDemError(false);
-    fetch("/salvador-dem.bin", { signal: AbortSignal.timeout(15000) })
+    fetch(pages + "/salvador-dem.bin", { signal: AbortSignal.timeout(15000) })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const values = new Int16Array(await r.arrayBuffer());
@@ -243,6 +244,23 @@ export default function Page() {
     setSaving(false);
     setLoadFailed(false);
     setLoading(!!account);
+    if (!auth) {
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem("rota-profile-v1") || "null",
+        );
+        if (
+          saved &&
+          Object.hasOwn(profiles, saved.profile) &&
+          Array.isArray(saved.avoid)
+        ) {
+          setProfile(saved.profile);
+          setAvoid(saved.avoid.filter((t: string) => types.includes(t)));
+        }
+      } catch {
+        setFeedback("Não foi possível carregar o perfil local.");
+      }
+    }
     if (account)
       request("mobility")
         .then((data) => {
@@ -267,7 +285,12 @@ export default function Page() {
   async function saveProfile() {
     setSaving(true);
     try {
-      await request("mobility", "PUT", { profile, avoid });
+      if (!auth)
+        localStorage.setItem(
+          "rota-profile-v1",
+          JSON.stringify({ profile, avoid }),
+        );
+      else await request("mobility", "PUT", { profile, avoid });
       if (active.current === account)
         setFeedback("Preferências salvas para os próximos trajetos.");
     } catch {
@@ -467,7 +490,7 @@ export default function Page() {
               />
             ))}
             <small className="mt-2">
-              Busca em Salvador e região via Nominatim ·{" "}
+              Busca em Salvador e região via {pages ? "Photon" : "Nominatim"} ·{" "}
               <a
                 className="underline"
                 href="https://www.openstreetmap.org/copyright"
@@ -545,7 +568,7 @@ export default function Page() {
               prioritárias.
             </p>
           </fieldset>
-          {account && !demo && !loadFailed && (
+          {(account || !auth) && !demo && !loadFailed && (
             <button
               type="button"
               className="w-full mt-2 text-teal-900"
@@ -555,7 +578,9 @@ export default function Page() {
                 ? "Carregando perfil…"
                 : saving
                   ? "Salvando…"
-                  : "Salvar preferências na conta"}
+                  : auth
+                    ? "Salvar preferências na conta"
+                    : "Salvar preferências neste dispositivo"}
             </button>
           )}
         </fieldset>
@@ -571,8 +596,10 @@ export default function Page() {
             "Alterações na demonstração não são salvas automaticamente."
           ) : account ? (
             feedback
-          ) : (
+          ) : auth ? (
             "Entre em Conta para salvar suas preferências."
+          ) : (
+            feedback || "Preferências e relatos ficam apenas neste dispositivo."
           )}
         </div>
         {demo && (
