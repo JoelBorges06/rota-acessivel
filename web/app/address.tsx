@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
 
 type Place = { label: string; point: Point };
@@ -20,8 +20,64 @@ export default function Address({
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const seq = useRef(0);
+  const latestChoose = useRef(choose);
+  useLayoutEffect(() => {
+    latestChoose.current = choose;
+  }, [choose]);
+  useLayoutEffect(() => {
+    if (disabled) {
+      setLoading(false);
+      setMessage("");
+    }
+    return () => {
+      seq.current++;
+    };
+  }, [disabled]);
   const title = index ? "Destino" : "Origem";
   const id = "address-" + index;
+  function locate() {
+    const n = ++seq.current;
+    setResults([]);
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setMessage(
+        "Localização indisponível. Use HTTPS ou localhost, ou digite a origem.",
+      );
+      return;
+    }
+    setLoading(true);
+    setMessage("Obtendo sua localização…");
+    function fail(code: number) {
+      if (n !== seq.current) return;
+      setLoading(false);
+      setMessage(
+        code === 1
+          ? "Acesso negado. Permita a localização no navegador ou digite a origem."
+          : code === 3
+            ? "A localização demorou demais. Tente novamente ou digite a origem."
+            : "Não foi possível localizar você. Confira o GPS ou digite a origem.",
+      );
+    }
+    try {
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (n !== seq.current) return;
+          const { latitude, longitude, accuracy } = coords;
+          setText("Minha localização");
+          setLoading(false);
+          setMessage(
+            "Precisão estimada de " +
+              Math.ceil(accuracy) +
+              " m. Confira o ponto A no mapa.",
+          );
+          latestChoose.current([latitude, longitude]);
+        },
+        (error) => fail(error.code),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+      );
+    } catch {
+      fail(2);
+    }
+  }
   function edit(value: string) {
     seq.current++;
     setText(value);
@@ -106,6 +162,30 @@ export default function Address({
           </button>
         )}
       </div>
+      {index === 0 && (
+        <button
+          type="button"
+          className="location-button"
+          disabled={disabled || loading}
+          onClick={locate}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="3" fill="currentColor" />
+            <path d="M12 1v3m0 16v3M1 12h3m16 0h3" />
+          </svg>
+          Usar minha localização
+        </button>
+      )}
       <small role="status">{message}</small>
       {results.map(({ label, point: p }, i) => (
         <button
