@@ -5,7 +5,8 @@ export const metadata = { title: "Rota Acessível | Planejar trajeto" };
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      {/* Extensões podem adicionar atributos como cz-shortcut-listen antes da hidratação. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
