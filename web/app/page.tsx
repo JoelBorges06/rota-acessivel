@@ -749,6 +749,7 @@ export default function Page() {
         points={points}
         items={draft ? [...items, { type, p: draft }] : items}
         route={current?.route}
+        adding={adding}
         onPick={pick}
       />
     </main>

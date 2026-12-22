@@ -13,10 +13,17 @@ type Props = {
   points: Point[];
   items: Obstacle[];
   route?: Route;
+  adding: boolean;
   onPick: (p: Point) => void;
 };
 const ll = ([y, x]: Point): Point => [x, y];
-export default function MapView({ points, items, route, onPick }: Props) {
+export default function MapView({
+  points,
+  items,
+  route,
+  onPick,
+  adding,
+}: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<ml.Map>();
   const [error, setError] = useState(false);
@@ -50,7 +57,6 @@ export default function MapView({ points, items, route, onPick }: Props) {
       return;
     }
     m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
-    m.on("click", (e) => pick.current([e.lngLat.lat, e.lngLat.lng]));
     m.on("load", () => {
       m.addSource("way", {
         type: "geojson",
@@ -109,9 +115,9 @@ export default function MapView({ points, items, route, onPick }: Props) {
     map.getSource<ml.GeoJSONSource>("way")?.setData({
       type: "FeatureCollection",
       features: route
-        ? slopeSegments(route).map(({ band, path }) => ({
+        ? slopeSegments(route).map(({ path, ...properties }) => ({
             type: "Feature" as const,
-            properties: { band },
+            properties,
             geometry: {
               type: "LineString" as const,
               coordinates: path.map(ll),
@@ -136,6 +142,71 @@ export default function MapView({ points, items, route, onPick }: Props) {
         { padding: 20, duration: 0 },
       );
   }, [route, map, points]);
+  useEffect(() => {
+    if (!map) return;
+    const popup = new ml.Popup({
+      className: "grade-popup",
+      offset: 12,
+      closeOnClick: false,
+      focusAfterOpen: false,
+    });
+    const click = (e: ml.MapMouseEvent) => {
+      popup.remove();
+      if (adding || !route?.terrain) {
+        pick.current([e.lngLat.lat, e.lngLat.lng]);
+        return;
+      }
+      const { x, y } = e.point;
+      const options = { layers: ["path"] };
+      const hit =
+        map.queryRenderedFeatures(e.point, options)[0] ??
+        map.queryRenderedFeatures(
+          [
+            [x - 8, y - 8],
+            [x + 8, y + 8],
+          ],
+          options,
+        )[0];
+      const p = hit?.properties;
+      if (!p || !Number.isFinite(p.grade)) return;
+      const sense =
+        p.direction > 0 ? "Subida" : p.direction < 0 ? "Descida" : "Plano";
+      const percent = p.grade.toLocaleString("pt-BR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
+      const content = document.createElement("div");
+      content.setAttribute("role", "status");
+      const title = document.createElement("strong");
+      title.textContent = sense + " · " + Math.round(p.meters) + " m";
+      const detail = document.createElement("div");
+      detail.textContent = "Inclinação média ≈ " + percent + "%";
+      const note = document.createElement("small");
+      note.textContent = "Sentido A → B";
+      content.append(title, detail, note);
+      popup.setLngLat(e.lngLat).setDOMContent(content).addTo(map);
+      popup
+        .getElement()
+        .querySelector("button")
+        ?.setAttribute("aria-label", "Fechar detalhes do trecho");
+    };
+    const enter = () => {
+      if (route?.terrain && !adding) map.getCanvas().style.cursor = "pointer";
+    };
+    const leave = () => {
+      map.getCanvas().style.cursor = "";
+    };
+    map.on("click", click);
+    map.on("mouseenter", "outline", enter);
+    map.on("mouseleave", "outline", leave);
+    return () => {
+      map.off("click", click);
+      map.off("mouseenter", "outline", enter);
+      map.off("mouseleave", "outline", leave);
+      leave();
+      popup.remove();
+    };
+  }, [map, route, adding]);
   return (
     <div className="mapbox relative h-full min-w-0">
       <div

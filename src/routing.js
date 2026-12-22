@@ -117,8 +117,16 @@
       const k = Math.max(0, Math.min(i - 1, n - 3));
       const grade = (Math.abs(levels[k + 3] - levels[k]) * 100) / (3 * step);
       const band = grade > 8 ? "steep" : grade >= 3 ? "moderate" : "flat";
-      if (pieces.at(-1)?.band !== band) pieces.push({ band, path: [point] });
-      const line = pieces.at(-1).path;
+      const direction = Math.sign(levels[k + 3] - levels[k]);
+      const previous = pieces.at(-1);
+      if (previous?.band !== band || previous.direction !== direction)
+        pieces.push({ band, path: [point], direction, meters: 0, grade: 0 });
+      const piece = pieces.at(-1);
+      // Each sample represents the same length along the route.
+      piece.grade =
+        (piece.grade * piece.meters + grade * step) / (piece.meters + step);
+      piece.meters += step;
+      const line = piece.path;
       const target = (i + 1) * step;
       while (j < path.length) {
         const a = path[j - 1],

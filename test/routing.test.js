@@ -137,3 +137,34 @@ test("Cores da Barra preservam curvas e continuidade nas duas rotas", () => {
     assert.equal(slopeSegments(route)[0].band, "unknown");
   }
 });
+
+test("Trechos separam sentidos da mesma cor e preservam a distância", () => {
+  const { terrain, slopeSegments } = require("../src/routing");
+  const grid = new Int16Array(
+    require("node:fs").readFileSync("web/public/salvador-dem.bin").buffer,
+  );
+  const route = require("../data/salvador.json")[0];
+  const t = terrain(route.path, grid);
+  const pieces = slopeSegments({ ...route, terrain: t });
+  assert.ok(
+    pieces.some(
+      (p, i) =>
+        i &&
+        p.band === pieces[i - 1].band &&
+        p.direction !== pieces[i - 1].direction,
+    ),
+  );
+  assert.ok(
+    Math.abs(
+      pieces.reduce((sum, p) => sum + p.meters, 0) -
+        t.step * (t.levels.length - 1),
+    ) < 0.01,
+  );
+  const path = [...route.path].reverse();
+  const back = slopeSegments({ path, terrain: terrain(path, grid) }).reverse();
+  pieces.forEach((p, i) => {
+    assert.ok(p.direction === -back[i].direction);
+    assert.ok(Math.abs(p.grade - back[i].grade) < 0.01);
+    assert.ok(Math.abs(p.meters - back[i].meters) < 0.01);
+  });
+});

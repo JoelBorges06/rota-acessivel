@@ -1,7 +1,15 @@
 export type Point = [number, number];
 export function slopeSegments(
   route: Route,
-): { path: Point[]; band: "flat" | "moderate" | "steep" | "unknown" }[];
+): ({ path: Point[] } & (
+  | { band: "unknown" }
+  | {
+      band: "flat" | "moderate" | "steep";
+      direction: number;
+      meters: number;
+      grade: number;
+    }
+))[];
 export type Obstacle = { type: string; p: Point; id?: string };
 export type Terrain = {
   up: number;

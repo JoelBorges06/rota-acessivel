@@ -171,6 +171,24 @@ label {
   min-height: 32px;
   border-radius: 0;
 }
+.grade-popup .maplibregl-popup-content {
+  padding: 12px 38px 12px 14px;
+  border-radius: 14px;
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  box-shadow: 0 3px 16px #1234;
+}
+.grade-popup strong {
+  font-size: 17px;
+}
+.grade-popup .maplibregl-popup-close-button {
+  font-size: 22px;
+  width: 36px;
+  padding: 0;
+  border: 0;
+}
 .slope-key {
   position: absolute;
   bottom: 30px;
