@@ -1,0 +1,271 @@
+import * as Location from "expo-location";
+import * as Tasks from "expo-task-manager";
+import * as Speech from "expo-speech";
+import { setAudioModeAsync } from "expo-audio";
+import { File, Paths } from "expo-file-system";
+import { Alert, AppState } from "react-native";
+import { guidanceUpdate, type guidancePlan } from "../src/guidance";
+import { offRoute, type Point } from "../src/routing";
+
+const TASK = "rota-active-trip-v1";
+type Plan = {
+  id: string;
+  voice: boolean;
+  path: Point[];
+  events: ReturnType<typeof guidancePlan>;
+};
+type Session = Plan & { heard: string[]; updated: number; outside: boolean };
+type Send = (data: Record<string, unknown>) => void;
+let send: Send = () => {};
+let session: Session | undefined;
+let foreground: Location.LocationSubscription | undefined;
+let lastFix: Location.LocationObject | undefined;
+let background = false;
+let enabled = false;
+let serial = Promise.resolve();
+const file = () => new File(Paths.cache, "active-route.json");
+function save() {
+  if (session && background) file().write(JSON.stringify(session));
+}
+function notify(status: string, message?: string) {
+  if (session) send({ id: session.id, status, message });
+}
+function speak(message: string) {
+  if (!session?.voice || !message) return;
+  try {
+    Speech.speak(message, {
+      language: "pt-BR",
+      useApplicationAudioSession: true,
+      onError: () => notify("audio"),
+    });
+  } catch {
+    notify("audio");
+  }
+}
+function position(fix: Location.LocationObject) {
+  if (
+    !session ||
+    !enabled ||
+    Date.now() - fix.timestamp > 30000 ||
+    fix.timestamp < session.updated
+  )
+    return;
+  lastFix = fix;
+  const { latitude, longitude } = fix.coords;
+  const accuracy = fix.coords.accuracy ?? 9999;
+  const point: Point = [latitude, longitude];
+  const heard = new Set(session.heard);
+  let message = guidanceUpdate(
+    session.path,
+    session.events,
+    point,
+    accuracy,
+    heard,
+  );
+  const outside = offRoute(session.path, point, accuracy);
+  if (outside && !session.outside)
+    message = "Você está fora da rota. Confira o trajeto no mapa.";
+  if (message === null && !session.outside) void Speech.stop();
+  if (message) speak(message);
+  if (message || outside !== session.outside) {
+    session.outside = outside;
+    session.heard = [...heard];
+    save();
+  }
+  if (AppState.currentState === "active")
+    send({ id: session.id, status: "fix", position: point, accuracy, message });
+}
+async function unregister() {
+  if (await Location.hasStartedLocationUpdatesAsync(TASK))
+    await Location.stopLocationUpdatesAsync(TASK);
+}
+// Expo may launch the task before React mounts. The cache contains no GPS history.
+Tasks.defineTask<{ locations: Location.LocationObject[] }>(
+  TASK,
+  async ({ data, error }) => {
+    if (!session) {
+      try {
+        const stored = file();
+        if (stored.exists) {
+          const saved: Session = JSON.parse(stored.textSync());
+          if (Date.now() - saved.updated < 12 * 3600000) {
+            session = saved;
+            background = enabled = true;
+            await audio();
+          }
+        }
+      } catch {
+        session = undefined;
+      }
+    }
+    if (!session || Date.now() - session.updated >= 12 * 3600000) {
+      notify("error", "Sessão expirada. Inicie uma nova navegação.");
+      await stop();
+      return;
+    }
+    if (error) {
+      notify("waiting", "Sinal de GPS indisponível.");
+      return;
+    }
+    const fix = data?.locations?.[data.locations.length - 1];
+    if (fix) position(fix);
+  },
+);
+async function audio() {
+  await setAudioModeAsync({
+    playsInSilentMode: true,
+    shouldPlayInBackground: true,
+    interruptionMode: "mixWithOthers",
+  }).catch(() => notify("audio"));
+}
+async function stop() {
+  enabled = false;
+  background = false;
+  session = undefined;
+  lastFix = undefined;
+  foreground?.remove();
+  foreground = undefined;
+  const stored = file();
+  try {
+    if (stored.exists) stored.delete();
+  } finally {
+    await Speech.stop().catch(() => {});
+    await unregister();
+  }
+}
+function confirmBackground() {
+  return new Promise<boolean>((resolve) =>
+    Alert.alert(
+      "Navegar com a tela bloqueada?",
+      "O Rota Acessível usa sua localização durante a navegação para acompanhar o trajeto e avisar sobre curvas e obstáculos, mesmo em segundo plano. Autorize o acesso sempre nas configurações. Toque em Encerrar para parar.",
+      [
+        { text: "Só com a tela aberta", onPress: () => resolve(false) },
+        { text: "Continuar", onPress: () => resolve(true) },
+      ],
+      { cancelable: false },
+    ),
+  );
+}
+async function start(plan: Plan) {
+  await stop();
+  if (requested !== plan.id) return;
+  session = { ...plan, heard: [], updated: Date.now(), outside: false };
+  if (!(await Location.requestForegroundPermissionsAsync()).granted) {
+    notify("error", "Permita a localização nas configurações do aplicativo.");
+    return;
+  }
+  if (requested !== plan.id) return;
+  const allow = await confirmBackground();
+  if (requested !== plan.id) return;
+  await audio();
+  const options = {
+    accuracy: Location.Accuracy.BestForNavigation,
+    distanceInterval: 3,
+    timeInterval: 2000,
+  };
+  if (allow) {
+    try {
+      const permission = await Location.requestBackgroundPermissionsAsync();
+      if (requested !== plan.id) return;
+      if (permission.granted && (await Tasks.isAvailableAsync())) {
+        background = true;
+        save();
+        await Location.startLocationUpdatesAsync(TASK, {
+          ...options,
+          activityType: Location.ActivityType.Fitness,
+          pausesUpdatesAutomatically: false,
+          showsBackgroundLocationIndicator: true,
+          foregroundService: {
+            notificationTitle: "Rota Acessível",
+            notificationBody: "Navegação ativa. Abra o mapa para encerrar.",
+            killServiceOnDestroy: true,
+          },
+        });
+      }
+    } catch {
+      background = false;
+      if (file().exists) file().delete();
+      await unregister();
+    }
+  }
+  if (requested !== plan.id) return;
+  enabled = true;
+  if (!background) {
+    foreground = await Location.watchPositionAsync(options, position);
+    notify("foreground");
+  } else notify("ready");
+  speak(
+    background ? "Navegação iniciada." : "Navegação apenas em primeiro plano.",
+  );
+}
+let requested = "";
+function queue(task: () => Promise<void>) {
+  serial = serial.then(task).catch(async () => {
+    send({
+      id: requested,
+      status: "error",
+      message: "Não foi possível iniciar o GPS. Confira as permissões.",
+    });
+    await stop().catch(() => {});
+  });
+}
+export function endTrip() {
+  requested = "";
+  enabled = false;
+  queue(stop);
+}
+export function connect(listener: Send) {
+  send = listener;
+  const sub = AppState.addEventListener("change", (state) => {
+    if (state !== "active" || !enabled) return;
+    if (lastFix && Date.now() - lastFix.timestamp < 30000) position(lastFix);
+    else notify("waiting", "Atualizando localização…");
+  });
+  return () => {
+    sub.remove();
+    send = () => {};
+    endTrip();
+  };
+}
+export function command(raw: string) {
+  let msg: Plan & { type: string };
+  try {
+    msg = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!msg?.id || typeof msg.id !== "string") return;
+  if (msg.type === "stop" && msg.id === requested) {
+    endTrip();
+    return;
+  }
+  if (
+    !Array.isArray(msg.path) ||
+    msg.path.length < 2 ||
+    !Array.isArray(msg.events)
+  )
+    return;
+  const data: Plan = {
+    id: msg.id,
+    path: msg.path,
+    events: msg.events,
+    voice: msg.voice === true,
+  };
+  if (msg.type === "start") {
+    requested = data.id;
+    queue(() => start(data));
+  } else if (msg.type === "update" && data.id === requested) {
+    queue(async () => {
+      if (!session || session.id !== data.id) return;
+      const changed =
+        JSON.stringify(data.path) !== JSON.stringify(session.path);
+      if (changed || !data.voice) await Speech.stop();
+      if (changed) {
+        session.heard = [];
+        session.outside = false;
+      }
+      Object.assign(session, data);
+      save();
+    });
+  }
+}

@@ -16,13 +16,13 @@ Para testar outro trajeto, saia do exemplo, aproxime o mapa, clique na origem e 
 
 ## Navegação em tempo real
 
-Depois de calcular uma rota, escolha o trajeto e toque em **Iniciar navegação** no mapa. Autorize a localização em HTTPS ou localhost e mantenha a página aberta em primeiro plano. O ponto azul acompanha as atualizações do dispositivo. Arraste o mapa para explorar e toque em **Recentrar** para voltar a seguir a posição. **Encerrar**, limpar ou trocar o trajeto interrompe o acompanhamento. O aplicativo não grava o histórico das posições.
+Depois de calcular uma rota, escolha o trajeto e toque em **Iniciar navegação** no mapa. No navegador, autorize a localização em HTTPS ou localhost e mantenha a página aberta em primeiro plano. O ponto azul acompanha as atualizações do dispositivo. Arraste o mapa para explorar e toque em **Recentrar** para voltar a seguir a posição. **Encerrar**, limpar ou trocar o trajeto interrompe o acompanhamento. O aplicativo não grava o histórico das posições.
 
-A distância restante usa o ponto mais próximo na linha da rota e pode variar em cruzamentos. Se a precisão informada for pior que 50 m, o painel avisa que a localização é imprecisa. Fora da demonstração, o mapa recalcula após leituras consecutivas por pelo menos 5 segundos a mais de 30 m da rota e além da margem de precisão do GPS. O navegador envia a posição atual e o destino ao OSRM, com intervalo mínimo de 30 segundos entre recálculos. As alternativas passam pela mesma classificação de barreiras e relevo. O retorno à rota cancela a consulta e uma falha mantém o trajeto anterior. O rastreamento funciona em primeiro plano.
+A distância restante usa o ponto mais próximo na linha da rota e pode variar em cruzamentos. Se a precisão informada for pior que 50 m, o painel avisa que a localização é imprecisa. Fora da demonstração, o mapa recalcula após leituras consecutivas por pelo menos 5 segundos a mais de 30 m da rota e além da margem de precisão do GPS. O navegador envia a posição atual e o destino ao OSRM, com intervalo mínimo de 30 segundos entre recálculos. As alternativas passam pela mesma classificação de barreiras e relevo. O retorno à rota cancela a consulta e uma falha mantém o trajeto anterior. No app instalado, consulte a seção de navegação com a tela bloqueada.
 
 ## Orientações por voz
 
-Ao iniciar, o navegador tenta falar em português do Brasil. Use **Silenciar** e **Ativar voz** para controlar o áudio. As instruções também aparecem no mapa. A reprodução depende da síntese de voz disponível no dispositivo. A navegação precisa ficar em primeiro plano.
+Ao iniciar, o navegador tenta falar em português do Brasil. Use **Silenciar** e **Ativar voz** para controlar o áudio. As instruções também aparecem no mapa. A reprodução depende da síntese de voz disponível no dispositivo. No navegador, a navegação precisa ficar em primeiro plano.
 
 O app anuncia curvas do OSRM até 35 m antes e as confirma nos últimos 9 m. Avisa sobre ladeiras estimadas e relatos de escadas ou outros obstáculos até 45 m à frente. Os avisos dependem do GPS, das alternativas do roteador e dos dados disponíveis. Um relato próximo pode estar do outro lado da rua. A chegada é aproximada ao fim do percurso calculado. O recálculo substitui as instruções anteriores.
 
@@ -36,7 +36,7 @@ Ao entrar, escolha um perfil, ajuste as barreiras e clique em **Salvar preferên
 - src — avaliação local da distância aproximada entre cada obstáculo e os segmentos de cada rota. Conta prioridades em até 25 m e desempata pela distância. Proximidade não determina o lado da rua. Obras e bloqueios sempre contam.
 - api — NestJS com validação do token do Supabase, consultas parametrizadas e registros privados por conta. GET /health não testa credenciais. O cliente usa o armazenamento local se não houver sessão. Os dados não migram automaticamente ao entrar.
 - db — PostgreSQL, PostGIS e pgRouting. Duas arestas paralelas representam os dois trajetos do piloto. POST /salvador recebe um token Bearer e um JSON como {"avoid":["Escada"]}. Devolve o ID da alternativa escolhida no banco para os registros da conta. O painel usa a classificação local. A malha viária nacional ainda não foi importada.
-- mobile — aplicativo React Native via Expo com WebView para a interface responsiva. Não há mapa nativo ou GPS em segundo plano.
+- mobile — aplicativo React Native via Expo com WebView para a interface responsiva. O mapa usa a WebView. A localização e a voz usam módulos nativos no aplicativo instalado.
 - design/rota-figma.svg — referência vetorial para importar no Figma. O desenho do mapa é ilustrativo.
 - .github/workflows/check.yml — compilação e testes em GitHub Actions após envio para um repositório.
 
@@ -56,7 +56,17 @@ O modo local tem prioridade quando LOCAL_AUTH_URL e NEXT_PUBLIC_LOCAL_AUTH_URL e
 
 ## Aplicativo móvel
 
-Na pasta mobile execute `npm install`. Defina EXPO_PUBLIC_WEB_URL no arquivo mobile/.env com a URL HTTPS acessível pelo aparelho e execute `npx expo start`. A URL não pode apontar para localhost do computador quando o aparelho é físico. Use um cliente compatível com o SDK do projeto. A autenticação por link no celular ainda requer validação.
+### Navegação com a tela bloqueada
+
+Use uma compilação nativa do aplicativo para Android ou iOS. O Expo Go e o navegador não oferecem esse modo. Na pasta mobile execute `npm ci`. Configure EXPO_PUBLIC_WEB_URL no ambiente de compilação para a URL HTTPS da interface atualizada. Em desenvolvimento local use mobile/.env. Para EAS, forneça o valor no ambiente do perfil de build. A API também deve estar acessível por HTTPS se desejar usar uma conta.
+
+Com um SDK configurado, use `npx expo run:android --device` ou, em um Mac, `npx expo run:ios --device`. Para distribuição interna existe o perfil preview em mobile/eas.json. Confira os identificadores do aplicativo e as credenciais de assinatura antes de gerar uma versão distribuível.
+
+1. Em aparelho físico, calcule uma rota e toque em **Iniciar navegação**. Permita a localização precisa, escolha **Continuar** e habilite a localização sempre. O Android pode abrir as configurações do sistema. Confira o indicador de GPS no painel e a notificação no Android.
+2. Bloqueie a tela e percorra um trecho conhecido com segurança. Confira o áudio de uma curva e de uma barreira registrada. Ao desbloquear, confirme a atualização do marcador. Teste também **Silenciar** e a alternativa **Só com a tela aberta**.
+3. Toque em **Encerrar** e confira se o indicador de localização desaparece. A sessão mantém em cache privado o caminho, avisos e preferências de voz, sem gravar o histórico dos deslocamentos. O cache é removido ao encerrar e uma sessão expirada é descartada na próxima atualização após 12 horas.
+
+Enquanto a página está suspensa, o app calcula os alertas a partir do trajeto recebido e avisa ao detectar um desvio. A consulta de novas rotas continua na interface em primeiro plano. O sistema pode atrasar atualizações por economia de energia. Forçar o fechamento, recarregar a página ou perder o processo pode interromper a navegação. O áudio depende da voz instalada e das configurações do dispositivo. A autenticação por link no celular ainda requer validação.
 
 ## Antes de um piloto com pessoas
 

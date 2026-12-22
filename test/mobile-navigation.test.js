@@ -1,0 +1,146 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const ts = require("typescript");
+const fs = require("node:fs");
+const code = ts.transpileModule(
+  fs.readFileSync("mobile/navigation.ts", "utf8"),
+  {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  },
+).outputText;
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+function device(allowed = true) {
+  let task,
+    listener,
+    registered = false,
+    saved = null,
+    foreground = false;
+  const spoken = [],
+    messages = [];
+  const state = {
+    currentState: "active",
+    addEventListener: (_, cb) => {
+      listener = cb;
+      return { remove() {} };
+    },
+  };
+  const mocks = {
+    "react-native": {
+      AppState: state,
+      Alert: { alert: (_, __, actions) => actions[1].onPress() },
+    },
+    "expo-file-system": {
+      Paths: { cache: "" },
+      File: class {
+        get exists() {
+          return !!saved;
+        }
+        write(s) {
+          saved = s;
+        }
+        textSync() {
+          return saved;
+        }
+        delete() {
+          saved = null;
+        }
+      },
+    },
+    "expo-location": {
+      Accuracy: { BestForNavigation: 6 },
+      ActivityType: { Fitness: 3 },
+      requestForegroundPermissionsAsync: async () => ({ granted: true }),
+      requestBackgroundPermissionsAsync: async () => ({ granted: allowed }),
+      hasStartedLocationUpdatesAsync: async () => registered,
+      startLocationUpdatesAsync: async () => {
+        registered = true;
+      },
+      stopLocationUpdatesAsync: async () => {
+        registered = false;
+      },
+      watchPositionAsync: async () => {
+        foreground = true;
+        return {
+          remove() {
+            foreground = false;
+          },
+        };
+      },
+    },
+    "expo-audio": { setAudioModeAsync: async () => {} },
+    "expo-speech": { speak: (s) => spoken.push(s), stop: async () => {} },
+    "expo-task-manager": {
+      defineTask: (_, cb) => (task = cb),
+      isAvailableAsync: async () => true,
+    },
+    "../src/routing": require("../src/routing"),
+    "../src/guidance": require("../src/guidance"),
+  };
+  const api = {};
+  new Function("require", "exports", code)((name) => mocks[name], api);
+  api.connect((m) => messages.push(m));
+  const command = async (type, voice = true) => {
+    api.command(
+      JSON.stringify({
+        type,
+        id: "trip",
+        path: [
+          [0, 0],
+          [0, 0.01],
+        ],
+        events: [{ at: 100, text: "Vire à direita", turn: true }],
+        voice,
+      }),
+    );
+    await flush();
+  };
+  return {
+    spoken,
+    messages,
+    command,
+    status: () => [registered, foreground, !!saved],
+    change: (s) => {
+      state.currentState = s;
+      listener(s);
+    },
+    fix: (longitude) =>
+      task({
+        data: {
+          locations: [
+            {
+              timestamp: Date.now(),
+              coords: { latitude: 0, longitude, accuracy: 5 },
+            },
+          ],
+        },
+      }),
+  };
+}
+test("Tela bloqueada: fala sem WebView, respeita silêncio e recupera a posição ao voltar", async () => {
+  const d = device();
+  await d.command("start");
+  assert.deepEqual(d.status(), [true, false, true]);
+  d.change("background");
+  await d.fix(0.0007);
+  assert.match(d.spoken.at(-1), /direita/);
+  assert.equal(d.messages.at(-1).status, "ready");
+  await d.command("update", false);
+  await d.fix(0.00088);
+  assert.equal(d.spoken.length, 2);
+  d.change("active");
+  assert.deepEqual(d.messages.at(-1).position, [0, 0.00088]);
+  await d.command("stop");
+  assert.deepEqual(d.status(), [false, false, false]);
+});
+test("Permissão de segundo plano negada mantém somente GPS em primeiro plano", async () => {
+  const d = device(false);
+  await d.command("start");
+  assert.deepEqual(d.status(), [false, true, false]);
+  assert.equal(d.messages.at(-1).status, "foreground");
+  await d.command("stop");
+  assert.deepEqual(d.status(), [false, false, false]);
+});

@@ -7,7 +7,7 @@
     "api"
   ],
   "scripts": {
-    "test": "node --test test/routing.test.js",
+    "test": "node --test test/routing.test.js test/mobile-navigation.test.js",
     "web": "npm run dev -w web",
     "api": "npm run dev -w api",
     "check": "npm run check --workspaces",

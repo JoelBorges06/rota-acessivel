@@ -1,1 +1,34 @@
-{"expo":{"name":"Rota Acessível","slug":"rota-acessivel","version":"0.1.0","platforms":["ios","android"]}}
+{
+  "expo": {
+    "name": "Rota Acessível",
+    "slug": "rota-acessivel",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "com.joelborges06.rotaacessivel",
+      "infoPlist": {
+        "UIBackgroundModes": ["location", "audio"]
+      }
+    },
+    "android": {
+      "package": "com.joelborges06.rotaacessivel",
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Rota Acessível usa sua posição para acompanhar o trajeto.",
+          "locationAlwaysAndWhenInUsePermission": "Permita a localização durante a navegação para ouvir alertas mesmo com a tela bloqueada.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        { "microphonePermission": false, "recordAudioAndroid": false }
+      ]
+    ]
+  }
+}

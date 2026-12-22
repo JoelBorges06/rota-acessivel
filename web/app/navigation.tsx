@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { guidancePlan, guidanceUpdate } from "../../src/guidance";
 import type { Route, Obstacle } from "../../src/routing";
 import ml from "maplibre-gl";
+import { mobileBridge, type MobileUpdate } from "./mobile-navigation";
 import {
   navigationProgress,
   deviationMonitor,
@@ -27,6 +28,8 @@ export default function Navigation({
   const events = useMemo(() => guidancePlan(route, items), [route, items]);
   const spoken = useRef(new Set<string>());
   const [voice, setVoice] = useState(true);
+  const nativeId = useRef("");
+  const [background, setBackground] = useState<boolean | null>(null);
   const [caption, setCaption] = useState("");
   const [audioError, setAudioError] = useState(false);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
@@ -36,8 +39,10 @@ export default function Navigation({
     window.speechSynthesis?.cancel();
   }
   function speak(text: string) {
+    if (mobileBridge()) return;
     // Queue advance notices. Immediate turns and arrival supersede old prompts.
-    if (text.includes("Agora,") || text.includes("chegou ao destino")) silence();
+    if (text.includes("Agora,") || text.includes("chegou ao destino"))
+      silence();
     try {
       const audio = new SpeechSynthesisUtterance(text);
       audio.lang = "pt-BR";
@@ -81,6 +86,7 @@ export default function Navigation({
   }, [active, path]);
   useEffect(() => {
     if (!active) return;
+    if (mobileBridge()) return;
     if (!fix) {
       setCaption("");
       return;
@@ -156,6 +162,51 @@ export default function Navigation({
       setFix(null);
       setNotice(message);
     }
+    const bridge = mobileBridge();
+    if (bridge) {
+      const session = crypto.randomUUID();
+      nativeId.current = session;
+      setBackground(null);
+      const receive = (event: Event) => {
+        const data = (event as CustomEvent<MobileUpdate>).detail;
+        if (!live || data?.id !== session) return;
+        if (data.status === "error") {
+          unavailable(data.message || "Não foi possível iniciar o GPS.");
+          stop();
+        } else if (data.status === "waiting") {
+          unavailable(data.message || "Aguardando GPS…");
+        } else if (data.status === "ready" || data.status === "foreground") {
+          setBackground(data.status === "ready");
+          setNotice("Aguardando localização…");
+        } else if (data.status === "audio") {
+          setAudioError(true);
+        } else if (data.position && data.accuracy !== undefined) {
+          update(data.position, data.accuracy);
+          setFix({ position: data.position, accuracy: data.accuracy });
+          setNotice("");
+          if (data.message) setCaption(data.message);
+        }
+      };
+      window.addEventListener("rota-position", receive);
+      bridge.postMessage(
+        JSON.stringify({
+          type: "start",
+          id: session,
+          path: latest.current.path,
+          events,
+          voice,
+        }),
+      );
+      return () => {
+        live = false;
+        pending?.abort();
+        window.removeEventListener("rota-position", receive);
+        map.off("dragstart", pause);
+        window.removeEventListener("pagehide", stop);
+        bridge.postMessage(JSON.stringify({ type: "stop", id: session }));
+        nativeId.current = "";
+      };
+    }
     try {
       id = navigator.geolocation.watchPosition(
         ({ coords }) => {
@@ -194,6 +245,18 @@ export default function Navigation({
       window.removeEventListener("pagehide", stop);
     };
   }, [active, map]);
+  useEffect(() => {
+    if (active && nativeId.current)
+      mobileBridge()?.postMessage(
+        JSON.stringify({
+          type: "update",
+          id: nativeId.current,
+          path,
+          events,
+          voice,
+        }),
+      );
+  }, [active, path, events, voice]);
 
   useEffect(() => {
     if (!active) return;
@@ -225,7 +288,10 @@ export default function Navigation({
   }, [map, active, fix, follow]);
 
   function start() {
-    if (!window.isSecureContext || !navigator.geolocation) {
+    if (
+      !mobileBridge() &&
+      (!window.isSecureContext || !navigator.geolocation)
+    ) {
       setNotice("Localização indisponível. Use HTTPS ou localhost.");
       return;
     }
@@ -279,6 +345,12 @@ export default function Navigation({
                 {navigationProgress(path, fix.position, fix.accuracy)}
               </strong>
               <small>Precisão estimada · {Math.ceil(fix.accuracy)} m</small>
+              {background && (
+                <small>GPS ativo mesmo com a tela bloqueada</small>
+              )}
+              {background === false && (
+                <small>GPS apenas com a tela aberta</small>
+              )}
             </div>
           )}
           <div className="flex flex-wrap gap-2">
