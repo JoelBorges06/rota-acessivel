@@ -1,4 +1,10 @@
 export type Point = [number, number];
+export function offRoute(
+  path: Point[],
+  point: Point,
+  accuracy: number,
+): boolean;
+export function deviationMonitor(): (outside: boolean, now: number) => boolean;
 export function navigationProgress(
   path: Point[],
   point: Point,

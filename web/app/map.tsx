@@ -15,6 +15,8 @@ type Props = {
   items: Obstacle[];
   route?: Route;
   adding: boolean;
+  reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
+  session: number;
   onPick: (p: Point) => void;
 };
 const ll = ([y, x]: Point): Point => [x, y];
@@ -25,7 +27,10 @@ export default function MapView({
   route,
   onPick,
   adding,
+  reroute,
+  session,
 }: Props) {
+  const following = useRef(false);
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<ml.Map>();
   const [error, setError] = useState(false);
@@ -138,6 +143,7 @@ export default function MapView({
     if (!map) return;
     const b = new ml.LngLatBounds();
     if (path) {
+      if (following.current) return;
       path.forEach((p) => b.extend(ll(p)));
       map.fitBounds(b, {
         padding: { top: 40, left: 36, right: 56, bottom: 104 },
@@ -238,7 +244,15 @@ export default function MapView({
         ref={container}
         aria-label="Mapa de trajetos"
       />
-      {map && path && !error && <Navigation map={map} path={path} />}
+      {map && path && !error && (
+        <Navigation
+          key={session}
+          map={map}
+          path={path}
+          reroute={reroute}
+          following={following}
+        />
+      )}
       {route && !error && (
         <div
           className="slope-key"

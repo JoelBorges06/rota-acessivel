@@ -24,6 +24,38 @@
     return project(point, a, b).distance;
   }
 
+  function offRoute(path, point, accuracy) {
+    return (
+      accuracy <= 50 &&
+      path.length >= 2 &&
+      path
+        .slice(1)
+        .every(
+          (b, i) =>
+            distanceToSegment(point, path[i], b) > Math.max(30, accuracy),
+        )
+    );
+  }
+
+  function deviationMonitor() {
+    let first = null,
+      last = null,
+      next = 0;
+    return (outside, now) => {
+      if (!outside) {
+        first = last = null;
+        return false;
+      }
+      if (last === null || now - last > 30000) first = now;
+      last = now;
+      if (now - first < 5000 || now < next) return false;
+      next = now + 30000;
+      first = null;
+      last = null;
+      return true;
+    };
+  }
+
   function navigationProgress(path, point, accuracy) {
     let nearest = Infinity,
       remaining = 0,
@@ -200,6 +232,8 @@
   }
 
   const api = {
+    offRoute,
+    deviationMonitor,
     navigationProgress,
     distanceToSegment,
     nearby,

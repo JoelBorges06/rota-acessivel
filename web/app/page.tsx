@@ -92,7 +92,36 @@ function local() {
     return [];
   }
 }
+async function walkingRoutes(
+  origin: Point,
+  destination: Point,
+  signal: AbortSignal,
+): Promise<Route[]> {
+  const coords = [origin, destination]
+    .map(([lat, lon]) => lon + "," + lat)
+    .join(";");
+  const res = await fetch(
+    "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" +
+      coords +
+      "?overview=full&geometries=geojson&alternatives=true",
+    { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) },
+  );
+  const data = await res.json();
+  if (!res.ok || !data.routes?.length) throw Error();
+  return data.routes.map(
+    (r: {
+      distance: number;
+      duration: number;
+      geometry: { coordinates: Point[] };
+    }) => ({
+      m: Math.round(r.distance),
+      min: Math.max(1, Math.round(r.duration / 60)),
+      path: r.geometry.coordinates.map(([x, y]) => [y, x]),
+    }),
+  );
+}
 export default function Page() {
+  const [session, newSession] = useState(0);
   const [fieldKeys, setFieldKeys] = useState([0, 0]);
   const [points, setPoints] = useState<(Point | null)[]>([null, null]),
     [routes, setRoutes] = useState<Route[]>([]),
@@ -276,6 +305,7 @@ export default function Page() {
     };
   }, [token]);
   function reset(example: boolean) {
+    newSession((s) => s + 1);
     seq.current++;
     setBusy(false);
     setAdding(false);
@@ -317,34 +347,32 @@ export default function Page() {
     setFieldKeys((keys) => keys.map((k, i) => (i === index ? k + 1 : k)));
     choose(index, p);
   }
+  async function reroute(origin: Point, signal: AbortSignal) {
+    const n = seq.current;
+    const destination = points[1]!;
+    const options = await walkingRoutes(origin, destination, signal);
+    if (signal.aborted || n !== seq.current) return;
+    setPoints([origin, destination]);
+    setFieldKeys((keys) => [keys[0] + 1, keys[1]]);
+    setRoutes(options);
+    select(0);
+    say(
+      "Rota recalculada da posição atual com suas preferências. Confira as barreiras.",
+    );
+  }
   async function calculate() {
+    newSession((s) => s + 1);
     const n = ++seq.current;
     setBusy(true);
     say("Calculando…");
     try {
-      const coords = points.map((p) => p![1] + "," + p![0]).join(";");
-      const res = await fetch(
-        "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" +
-          coords +
-          "?overview=full&geometries=geojson&alternatives=true",
-        { signal: AbortSignal.timeout(15000) },
+      const options = await walkingRoutes(
+        points[0]!,
+        points[1]!,
+        new AbortController().signal,
       );
-      const data = await res.json();
-      if (!data.routes?.length) throw Error();
       if (n !== seq.current) return;
-      setRoutes(
-        data.routes.map(
-          (r: {
-            distance: number;
-            duration: number;
-            geometry: { coordinates: Point[] };
-          }) => ({
-            m: Math.round(r.distance),
-            min: Math.max(1, Math.round(r.duration / 60)),
-            path: r.geometry.coordinates.map(([x, y]) => [y, x]),
-          }),
-        ),
-      );
+      setRoutes(options);
       select(0);
       say("Opções a pé calculadas. Confira as barreiras.");
     } catch {
@@ -579,7 +607,10 @@ export default function Page() {
             key={i}
             className="card"
             aria-pressed={v === current}
-            onClick={() => select(i)}
+            onClick={() => {
+              if (v !== current) newSession((s) => s + 1);
+              select(i);
+            }}
           >
             <strong>
               {i === 0 && "Sugerida · "}
@@ -675,7 +706,8 @@ export default function Page() {
         <small className="mt-4">
           Rotas a pé. Só analisamos os registros disponíveis a até 25 m. Um
           trecho sem relatos pode ter barreiras. Coordenadas da rota são
-          enviadas ao OSRM.
+          enviadas ao OSRM. Durante a navegação, desvios confirmados enviam a
+          posição atual e o destino para recalcular o trajeto.
         </small>
         {auth && !demo && (
           <details>
@@ -797,6 +829,8 @@ export default function Page() {
       <MapView
         points={points}
         items={draft ? [...items, { type, p: draft }] : items}
+        session={session}
+        reroute={demo ? undefined : reroute}
         route={current?.route}
         adding={adding}
         onPick={pick}

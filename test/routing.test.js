@@ -187,3 +187,44 @@ test("Navegação acompanha avanço, retorno, desvio e precisão do GPS", () => 
     "Restam cerca de 890 m",
   );
 });
+
+test("Desvio exige sinal confiável, confirmação e intervalo entre consultas", () => {
+  const { offRoute, deviationMonitor } = require("../src/routing");
+  const path = [
+    [0, 0],
+    [0, 0.01],
+  ];
+  assert.equal(offRoute(path, [0.0002, 0.002], 8), false);
+  assert.equal(offRoute(path, [0.00035, 0.002], 45), false);
+  assert.equal(offRoute(path, [0.001, 0.002], 70), false);
+  assert.equal(offRoute(path, [0.001, 0.002], 8), true);
+  const check = deviationMonitor();
+  assert.equal(check(true, 0), false);
+  assert.equal(check(false, 3000), false);
+  assert.equal(check(true, 6000), false);
+  assert.equal(check(true, 10000), false);
+  assert.equal(check(true, 11000), true);
+  assert.equal(check(true, 12000), false);
+  assert.equal(check(true, 20000), false);
+  assert.equal(check(true, 41000), true);
+  assert.equal(check(true, 42000), false);
+  assert.equal(check(true, 80000), false);
+});
+
+test("Alternativas após desvio priorizam barreiras, depois o relevo escolhido", () => {
+  const stairs = { ...short, terrain: { peak: 1, climb: 1, up: 2, down: 1 } };
+  const hill = { ...long, terrain: { peak: 13, climb: 13, up: 40, down: 3 } };
+  const flat = {
+    path: [
+      [0.002, 0],
+      [0.002, 0.01],
+    ],
+    m: 1500,
+    terrain: { peak: 2, climb: 2, up: 3, down: 2 },
+  };
+  const options = [stairs, hill, flat],
+    reports = [{ type: "Escada", p: [0, 0.005] }];
+  assert.equal(rank(options, reports, ["Escada", "Ladeira"])[0].route, flat);
+  assert.equal(rank(options, reports, ["Escada"])[0].route, hill);
+  assert.equal(rank(options, reports, [])[0].route, stairs);
+});

@@ -18,7 +18,7 @@ Para testar outro trajeto, saia do exemplo, aproxime o mapa, clique na origem e 
 
 Depois de calcular uma rota, escolha o trajeto e toque em **Iniciar navegação** no mapa. Autorize a localização em HTTPS ou localhost e mantenha a página aberta em primeiro plano. O ponto azul acompanha as atualizações do dispositivo. Arraste o mapa para explorar e toque em **Recentrar** para voltar a seguir a posição. **Encerrar**, limpar ou trocar o trajeto interrompe o acompanhamento. O aplicativo não grava o histórico das posições.
 
-A distância restante usa o ponto mais próximo na linha da rota e pode variar em cruzamentos. Se a precisão informada for pior que 50 m, o painel avisa que a localização é imprecisa. O aviso de desvio não recalcula o percurso. Não há instruções de voz nem rastreamento em segundo plano.
+A distância restante usa o ponto mais próximo na linha da rota e pode variar em cruzamentos. Se a precisão informada for pior que 50 m, o painel avisa que a localização é imprecisa. Fora da demonstração, o mapa recalcula após leituras consecutivas por pelo menos 5 segundos a mais de 30 m da rota e além da margem de precisão do GPS. O navegador envia a posição atual e o destino ao OSRM, com intervalo mínimo de 30 segundos entre recálculos. As alternativas passam pela mesma classificação de barreiras e relevo. O retorno à rota cancela a consulta e uma falha mantém o trajeto anterior. Não há instruções de voz nem rastreamento em segundo plano.
 
 ## Preferências de mobilidade
 
