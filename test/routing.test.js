@@ -1,5 +1,57 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const {
+  turnsFromSteps,
+  guidancePlan,
+  guidanceUpdate,
+} = require("../src/guidance");
+test("Voz usa manobras do roteador, antecipa e confirma a curva uma vez", () => {
+  const turns = turnsFromSteps([
+    { distance: 100, maneuver: { type: "depart" } },
+    { distance: 150, maneuver: { type: "turn", modifier: "right" } },
+    { distance: 80, maneuver: { type: "end of road", modifier: "left" } },
+  ]);
+  const cues = guidancePlan({ ...short, turns }, []);
+  const heard = new Set();
+  const at = (m) => guidanceUpdate(short.path, cues, [0, m / 111195], 5, heard);
+  assert.equal(at(20), "");
+  assert.match(at(70), /30 metros.*direita/);
+  assert.equal(at(75), "");
+  assert.match(at(96), /Agora.*direita/);
+  assert.equal(at(98), "");
+  assert.match(at(245), /Agora.*esquerda/);
+});
+test("Voz alerta sobre escada e obstáculo próximos, sem ler relatos afastados ou passados", () => {
+  const cues = guidancePlan(short, [
+    { type: "Escada", p: [0, 0.001] },
+    { type: "Buraco", p: [0, 0.0011] },
+    { type: "Obra", p: [0.002, 0.001] },
+    { type: "Ladeira", p: [0, 0] },
+  ]);
+  const heard = new Set();
+  const alert = guidanceUpdate(short.path, cues, [0, 0.0008], 5, heard);
+  assert.match(alert, /escada/);
+  assert.match(alert, /buraco/);
+  assert.doesNotMatch(alert, /obra|ladeira/);
+  assert.equal(guidanceUpdate(short.path, cues, [0, 0.0009], 5, heard), "");
+});
+test("Voz distingue subida e descida, descarta GPS impreciso e confirma chegada uma vez", () => {
+  const heard = new Set();
+  for (const [levels, sense] of [
+    [[0, 3, 6, 9], "Subida"],
+    [[9, 6, 3, 0], "Descida"],
+  ]) {
+    const cues = guidancePlan({ ...short, terrain: { levels, step: 30 } }, []);
+    assert.match(
+      guidanceUpdate(short.path, cues, [0, 0], 5, heard),
+      new RegExp(sense + " íngreme"),
+    );
+  }
+  assert.equal(guidanceUpdate(short.path, [], [0, 0.01], 70, heard), null);
+  assert.equal(guidanceUpdate(short.path, [], [0.002, 0.01], 5, heard), null);
+  assert.match(guidanceUpdate(short.path, [], [0, 0.01], 6, heard), /chegou/);
+  assert.equal(guidanceUpdate(short.path, [], [0, 0.01], 6, heard), "");
+});
 test("Preferências combinadas evitam ladeiras e escadas registradas", () => {
   for (const type of ["Escada", "Ladeira", "Subida íngreme"]) {
     const reports = [{ type, p: [0, 0.005] }];

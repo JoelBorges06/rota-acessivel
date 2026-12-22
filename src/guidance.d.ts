@@ -1,0 +1,15 @@
+import type { Point, Route, Obstacle } from "./routing";
+export type Step = {
+  distance: number;
+  maneuver: { type: string; modifier?: string; exit?: number };
+};
+type Cue = { at: number; text: string; turn?: boolean };
+export function turnsFromSteps(steps: Step[]): NonNullable<Route["turns"]>;
+export function guidancePlan(route: Route, items: Obstacle[]): Cue[];
+export function guidanceUpdate(
+  path: Point[],
+  events: Cue[],
+  position: Point,
+  accuracy: number,
+  spoken: Set<string>,
+): string | null;

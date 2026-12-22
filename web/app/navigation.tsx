@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
+import { guidancePlan, guidanceUpdate } from "../../src/guidance";
+import type { Route, Obstacle } from "../../src/routing";
 import ml from "maplibre-gl";
 import {
   navigationProgress,
@@ -10,15 +12,52 @@ import {
 type Fix = { position: Point; accuracy: number };
 export default function Navigation({
   map,
-  path,
+  route,
+  items,
   reroute,
   following,
 }: {
   map: ml.Map;
-  path: Point[];
+  route: Route;
+  items: Obstacle[];
   reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
   following: { current: boolean };
 }) {
+  const path = route.path;
+  const events = useMemo(() => guidancePlan(route, items), [route, items]);
+  const spoken = useRef(new Set<string>());
+  const [voice, setVoice] = useState(true);
+  const [caption, setCaption] = useState("");
+  const [audioError, setAudioError] = useState(false);
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  function silence() {
+    if (!utterance.current) return;
+    utterance.current = null;
+    window.speechSynthesis?.cancel();
+  }
+  function speak(text: string) {
+    // Queue advance notices. Immediate turns and arrival supersede old prompts.
+    if (text.includes("Agora,") || text.includes("chegou ao destino")) silence();
+    try {
+      const audio = new SpeechSynthesisUtterance(text);
+      audio.lang = "pt-BR";
+      audio.rate = 1;
+      utterance.current = audio;
+      audio.onend = () => {
+        if (utterance.current === audio) utterance.current = null;
+      };
+      audio.onerror = () => {
+        if (utterance.current === audio) {
+          utterance.current = null;
+          setAudioError(true);
+        }
+      };
+      window.speechSynthesis.speak(audio);
+    } catch {
+      utterance.current = null;
+      setAudioError(true);
+    }
+  }
   const [active, setActive] = useState(false);
   const [routing, setRouting] = useState("");
   const latest = useRef({ path, reroute });
@@ -35,6 +74,39 @@ export default function Navigation({
   const [follow, setFollow] = useState(true);
   const [notice, setNotice] = useState("");
   const marker = useRef<ml.Marker | null>(null);
+  useLayoutEffect(() => {
+    spoken.current.clear();
+    setCaption("");
+    if (active) return silence;
+  }, [active, path]);
+  useEffect(() => {
+    if (!active) return;
+    if (!fix) {
+      setCaption("");
+      return;
+    }
+    const text = guidanceUpdate(
+      path,
+      events,
+      fix.position,
+      fix.accuracy,
+      spoken.current,
+    );
+    if (text === null) {
+      silence();
+      setCaption("");
+      return;
+    }
+    if (text) {
+      setCaption(text);
+      if (voice) speak(text);
+    }
+  }, [active, fix, path, events, voice]);
+  useEffect(() => {
+    if (!caption) return;
+    const timer = window.setTimeout(() => setCaption(""), 9000);
+    return () => window.clearTimeout(timer);
+  }, [caption]);
   useLayoutEffect(() => {
     if (!active) return;
     let live = true;
@@ -79,6 +151,7 @@ export default function Navigation({
     window.addEventListener("pagehide", stop);
     function unavailable(message: string) {
       if (!live) return;
+      silence();
       cancel();
       setFix(null);
       setNotice(message);
@@ -160,6 +233,8 @@ export default function Navigation({
     setNotice("Buscando localização…");
     setFollow(true);
     setRouting("");
+    setAudioError(false);
+    if (voice) speak("Navegação iniciada.");
     setActive(true);
   }
   function finish() {
@@ -183,6 +258,19 @@ export default function Navigation({
       )}
       {notice && <div role="status">{notice}</div>}
       {active && routing && <div role="status">{routing}</div>}
+      {active && caption && (
+        <div
+          className="nav-caption"
+          aria-live={voice && !audioError ? "off" : "polite"}
+        >
+          {caption}
+        </div>
+      )}
+      {active && audioError && voice && (
+        <div role="status">
+          Voz indisponível. Confira as orientações na tela.
+        </div>
+      )}
       {active && (
         <>
           {fix && (
@@ -193,7 +281,21 @@ export default function Navigation({
               <small>Precisão estimada · {Math.ceil(fix.accuracy)} m</small>
             </div>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button
+              aria-label="Orientações por voz"
+              aria-pressed={voice}
+              onClick={() => {
+                if (voice) silence();
+                else {
+                  setAudioError(false);
+                  speak(caption || "Voz ativada.");
+                }
+                setVoice(!voice);
+              }}
+            >
+              {voice ? "Silenciar" : "Ativar voz"}
+            </button>
             {!follow && (
               <button onClick={() => setFollow(true)}>Recentrar</button>
             )}

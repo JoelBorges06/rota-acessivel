@@ -56,7 +56,7 @@
     };
   }
 
-  function navigationProgress(path, point, accuracy) {
+  function locate(path, point) {
     let nearest = Infinity,
       remaining = 0,
       total = 0;
@@ -72,6 +72,11 @@
       }
       total += length;
     }
+    return { nearest, remaining, total, at: total - remaining };
+  }
+
+  function navigationProgress(path, point, accuracy) {
+    const { nearest, remaining } = locate(path, point);
     if (accuracy > 50) return "Localização imprecisa";
     if (nearest > Math.max(30, accuracy)) return "Fora da rota";
     if (remaining <= 20 && accuracy <= 20 && nearest <= 20)
@@ -232,6 +237,7 @@
   }
 
   const api = {
+    locate,
     offRoute,
     deviationMonitor,
     navigationProgress,

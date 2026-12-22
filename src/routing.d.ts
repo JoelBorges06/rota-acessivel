@@ -1,4 +1,8 @@
 export type Point = [number, number];
+export function locate(
+  path: Point[],
+  point: Point,
+): { nearest: number; remaining: number; total: number; at: number };
 export function offRoute(
   path: Point[],
   point: Point,
@@ -32,6 +36,7 @@ export type Terrain = {
 };
 export function terrain(path: Point[], grid: Int16Array | null): Terrain | null;
 export type Route = {
+  turns?: { at: number; instruction: string }[];
   path: Point[];
   m: number;
   min: number;

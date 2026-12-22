@@ -13,6 +13,7 @@ import type { Point, Obstacle, Route } from "../../src/routing";
 type Props = {
   points: (Point | null)[];
   items: Obstacle[];
+  alerts: Obstacle[];
   route?: Route;
   adding: boolean;
   reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
@@ -24,6 +25,7 @@ const salvador = { center: [-38.47, -12.975] as Point, zoom: 12 };
 export default function MapView({
   points,
   items,
+  alerts,
   route,
   onPick,
   adding,
@@ -244,11 +246,12 @@ export default function MapView({
         ref={container}
         aria-label="Mapa de trajetos"
       />
-      {map && path && !error && (
+      {map && route && !error && (
         <Navigation
           key={session}
           map={map}
-          path={path}
+          route={route}
+          items={alerts}
           reroute={reroute}
           following={following}
         />

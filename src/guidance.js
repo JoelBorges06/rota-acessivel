@@ -1,0 +1,110 @@
+const { locate, slopeSegments } = require("./routing");
+
+function turnsFromSteps(steps) {
+  const turns = [];
+  let at = 0;
+  for (const step of steps) {
+    const { type, modifier, exit } = step.maneuver;
+    const side = modifier?.endsWith("left")
+      ? "esquerda"
+      : modifier?.endsWith("right")
+        ? "direita"
+        : "";
+    let instruction = "";
+    if (type === "roundabout" || type === "rotary") {
+      instruction = exit
+        ? "Na rotatória, pegue a saída número " + exit
+        : "Entre na rotatória";
+    } else if (
+      [
+        "turn",
+        "end of road",
+        "fork",
+        "continue",
+        "roundabout turn",
+        "exit roundabout",
+        "exit rotary",
+        "new name",
+        "merge",
+        "on ramp",
+        "off ramp",
+      ].includes(type)
+    ) {
+      if (modifier === "uturn") instruction = "Faça o retorno";
+      else if (side)
+        instruction =
+          (modifier.startsWith("slight") || type === "fork"
+            ? "Mantenha-se à "
+            : "Vire à ") + side;
+    }
+    if (instruction) turns.push({ at, instruction });
+    at += step.distance;
+  }
+  return turns;
+}
+
+function guidancePlan(route, items) {
+  const events = (route.turns || []).map(({ at, instruction }) => ({
+    at,
+    text: instruction,
+    turn: true,
+  }));
+  for (const item of items) {
+    const { at, nearest } = locate(route.path, item.p);
+    if (nearest <= 25)
+      events.push({
+        at,
+        text: "relato de " + item.type.toLowerCase() + " nas proximidades",
+      });
+  }
+  let at = 0;
+  for (const part of slopeSegments(route)) {
+    if (part.band === "unknown") break;
+    if (part.band !== "flat") {
+      const slope = part.direction > 0 ? "Subida" : "Descida";
+      const level = part.band === "steep" ? "íngreme" : "moderada";
+      events.push({
+        at,
+        text:
+          slope +
+          " " +
+          level +
+          " estimada em " +
+          Math.round(part.grade) +
+          " por cento",
+      });
+    }
+    at += part.meters;
+  }
+  return events.sort((a, b) => a.at - b.at);
+}
+
+function guidanceUpdate(path, events, position, accuracy, spoken) {
+  const { at, nearest, remaining } = locate(path, position);
+  if (accuracy > 30 || nearest > 25) return null;
+  if (spoken.has("arrival")) return "";
+  if (remaining <= 12 && nearest <= 12 && accuracy <= 15) {
+    spoken.add("arrival");
+    return "Você chegou ao destino.";
+  }
+  const messages = [];
+  for (const e of events) {
+    const gap = e.at - at;
+    if (gap < -4 || gap > (e.turn ? 35 : 45)) continue;
+    const now = gap <= 9;
+    const id = Math.round(e.at) + ":" + e.text;
+    const key = e.turn && now ? id + ":now" : id;
+    if (spoken.has(key)) continue;
+    spoken.add(key);
+    spoken.add(id);
+    const distance = Math.max(10, Math.round(gap / 5) * 5);
+    const prefix = now
+      ? e.turn
+        ? "Agora, "
+        : "Atenção. "
+      : "Em " + distance + " metros, ";
+    messages.push(prefix + e.text + ".");
+  }
+  return messages.join(" ");
+}
+module.exports = { turnsFromSteps, guidancePlan, guidanceUpdate };

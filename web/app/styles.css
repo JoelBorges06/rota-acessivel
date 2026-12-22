@@ -253,6 +253,26 @@ label {
 .nav-panel button {
   padding: 8px 11px;
 }
+.nav-caption {
+  flex-basis: 100%;
+  max-width: 440px;
+  font-weight: 600;
+  color: #005644;
+}
+.nav-panel button[aria-pressed="true"] {
+  background: #e6f7f1;
+  color: #005644;
+}
+@media (max-width: 767px) {
+  .mapbox:has(.nav-panel button[aria-pressed]) {
+    height: 60dvh;
+    min-height: 340px;
+  }
+  .nav-panel {
+    max-height: 42%;
+    overflow: auto;
+  }
+}
 .live-position {
   width: 23px;
   height: 23px;

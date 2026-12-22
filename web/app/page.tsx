@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import Address from "./address";
+import { turnsFromSteps, type Step } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
 import {
@@ -13,7 +14,31 @@ import {
 } from "../../src/routing";
 import sample from "../../data/salvador.json";
 const MapView = dynamic(() => import("./map"), { ssr: false });
-const pilot = sample as Route[];
+// Maneuvers at cumulative OSRM distances for the two saved Barra geometries.
+const pilot = (sample as Route[]).map((r, i) => ({
+  ...r,
+  turns: (i === 0
+    ? [
+        [46.4, "Vire à direita"],
+        [87.9, "Mantenha-se à esquerda"],
+        [940.1, "Vire à esquerda"],
+        [952.7, "Vire à direita"],
+      ]
+    : [
+        [100.3, "Vire à esquerda"],
+        [109.7, "Vire à direita"],
+        [432.4, "Vire à esquerda"],
+        [457.1, "Faça o retorno"],
+        [529.8, "Vire à esquerda"],
+        [771.7, "Vire à esquerda"],
+        [1050, "Vire à esquerda"],
+        [1062.6, "Vire à direita"],
+      ]
+  ).map(([at, instruction]) => ({
+    at: Number(at),
+    instruction: String(instruction),
+  })),
+}));
 function TerrainChart({ data }: { data: Terrain }) {
   const { levels, start, end, step, peak } = data;
   const low = Math.min(...levels),
@@ -103,7 +128,7 @@ async function walkingRoutes(
   const res = await fetch(
     "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" +
       coords +
-      "?overview=full&geometries=geojson&alternatives=true",
+      "?overview=full&geometries=geojson&alternatives=true&steps=true",
     { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) },
   );
   const data = await res.json();
@@ -112,9 +137,11 @@ async function walkingRoutes(
     (r: {
       distance: number;
       duration: number;
+      legs: { steps: Step[] }[];
       geometry: { coordinates: Point[] };
     }) => ({
       m: Math.round(r.distance),
+      turns: turnsFromSteps(r.legs.flatMap((leg) => leg.steps)),
       min: Math.max(1, Math.round(r.duration / 60)),
       path: r.geometry.coordinates.map(([x, y]) => [y, x]),
     }),
@@ -829,6 +856,7 @@ export default function Page() {
       <MapView
         points={points}
         items={draft ? [...items, { type, p: draft }] : items}
+        alerts={current?.alerts ?? []}
         session={session}
         reroute={demo ? undefined : reroute}
         route={current?.route}
