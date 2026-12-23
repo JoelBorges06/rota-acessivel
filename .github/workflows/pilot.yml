@@ -33,6 +33,7 @@ jobs:
       - name: Exportar mapa público sem API local
         env:
           NEXT_PUBLIC_PAGES_PATH: /rota-acessivel
+          NEXT_PUBLIC_BUILD_ID: ${{ github.sha }}
         run: |
           mv web/app/enderecos "$RUNNER_TEMP/enderecos"
           npm run build -w web
@@ -55,6 +56,7 @@ jobs:
         env:
           ROTA_OTA_KEY: ${{ secrets.ROTA_OTA_KEY }}
         run: node mobile/scripts/publish-ota.cjs
+      - run: node mobile/scripts/verify-ota.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web/out

@@ -1,5 +1,17 @@
 # Rota Acessível · piloto de Salvador
 
+## Publicação e versões do Android
+
+Cada envio à `main` aciona `.github/workflows/pilot.yml`. Após os testes, o GitHub Actions publica o [site estático](https://joelborges06.github.io/rota-acessivel/) e o pacote Android no Pages. A API local fica fora da publicação. Recarregue a página para obter o site atualizado. O cache pode levar alguns minutos para expirar.
+
+Instale **Rota Acessível Beta** em [Releases](https://github.com/JoelBorges06/rota-acessivel/releases). A versão 0.1.0 tinha assinatura temporária. O Beta usa outro identificador e mantém os dados separados. Confira as preferências e permissões antes de remover o aplicativo antigo.
+
+Ao iniciar o Beta com internet, o Expo Updates baixa o pacote compatível em segundo plano. Encerre e abra o app novamente após o download. A atualização não interrompe a navegação. Compare o identificador em **Sobre esta versão** com os oito primeiros caracteres do segundo campo de `node mobile/scripts/verify-ota.cjs --live`. Esse comando valida assinatura, compatibilidade e hashes do pacote público. A versão do site corresponde ao início do commit publicado.
+
+Ao mudar dependências nativas ou permissões, aumente a versão e o `android.versionCode` em `mobile/app.json` e sincronize a versão do pacote npm. Inclua novos arquivos de configuração nativa em `mobile/scripts/runtime.cjs`. Um novo identificador de compatibilidade gera outro APK assinado e uma pré-versão no GitHub. Instale esse APK manualmente. O Pages hospeda apenas o pacote da versão nativa atual.
+
+O fluxo Android usa `ROTA_ANDROID_UPDATES=1` e dispensa conta Expo. Como o Pages não define os cabeçalhos do Expo, o instalador adapta o leitor Android do `expo-updates` 29.0.20 para extrair o manifesto e a assinatura do JSON. Revise o adaptador ao atualizar a biblioteca. A validação nativa usa o certificado público `mobile/updates-cert.pem`. Mantenha os segredos `ROTA_OTA_KEY`, `ROTA_ANDROID_STORE` e `ROTA_ANDROID_PASSWORD` fora do repositório.
+
 Projeto em desenvolvimento. Compara trajetos a pé pelas barreiras registradas e pelas preferências da pessoa. Não atesta a acessibilidade das ruas.
 
 ## Primeiro teste

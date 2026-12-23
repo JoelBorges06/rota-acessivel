@@ -148,6 +148,27 @@ async function walkingRoutes(
     }),
   );
 }
+function VersionInfo() {
+  const [app, setApp] = useState("");
+  const site = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 8);
+  useEffect(() => {
+    function readVersion() {
+      setApp((window as Window & { rotaVersion?: string }).rotaVersion || "");
+    }
+    readVersion();
+    window.addEventListener("rota-version", readVersion);
+    return () => window.removeEventListener("rota-version", readVersion);
+  }, []);
+  if (!app && !site) return null;
+  return (
+    <details className="mt-5 text-sm text-slate-700">
+      <summary className="cursor-pointer py-3">Sobre esta versão</summary>
+      {site && <p>Site · {site}</p>}
+      {app && <p>{app}</p>}
+    </details>
+  );
+}
+
 export default function Page() {
   const [session, newSession] = useState(0);
   const [fieldKeys, setFieldKeys] = useState([0, 0]);
@@ -879,6 +900,7 @@ export default function Page() {
             <p role="status">{notice}</p>
           </details>
         )}
+        <VersionInfo />
       </aside>
       <MapView
         points={points}
