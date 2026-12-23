@@ -3,6 +3,8 @@ import states from "./estados.json";
 
 export type Place = {
   label: string;
+  city?: string;
+  uf?: string;
   point: Point;
   title: string;
   detail: string;
@@ -46,5 +48,5 @@ export function formatPlace(label: string, point: Point, p: Parts): Place {
           ].includes(p.category || "")
         ? "landmark"
         : "pin";
-  return { label, point, title, detail, icon };
+  return { label, point, title, detail, icon, city: p.city, uf };
 }

@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       addressdetails: "1",
       countrycodes: "br",
       ...(box ? { viewbox: box } : {}),
-      limit: "6",
+      limit: "24",
       "accept-language": "pt-BR",
     }).toString();
     const response = await fetch(url, {

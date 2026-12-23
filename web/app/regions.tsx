@@ -31,6 +31,7 @@ function area(id: string, list: City[]): Area | undefined {
       lon = cities.map((c) => c[4]);
     return {
       name: states[id as keyof typeof states],
+      uf: id,
       zoom: 7,
       center: [
         (Math.min(...lat) + Math.max(...lat)) / 2,
@@ -43,7 +44,14 @@ function area(id: string, list: City[]): Area | undefined {
     };
   }
   const c = list.find((c) => String(c[0]) === id);
-  if (c) return { name: label(c), center: [c[3], c[4]], zoom: 13 };
+  if (c)
+    return {
+      name: label(c),
+      city: c[1],
+      uf: c[2],
+      center: [c[3], c[4]],
+      zoom: 13,
+    };
 }
 export default function Regions({
   region,

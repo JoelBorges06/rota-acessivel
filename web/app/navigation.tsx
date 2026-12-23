@@ -1,3 +1,4 @@
+import { rememberFix } from "./location";
 import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { guidancePlan, guidanceUpdate } from "../../src/guidance";
 import type { Route, Obstacle } from "../../src/routing";
@@ -132,6 +133,7 @@ export default function Navigation({
       setActive(false);
     };
     function update(position: Point, accuracy: number) {
+      rememberFix(position);
       const { path, reroute } = latest.current;
       if (!reroute || !offRoute(path, position, accuracy)) {
         cancel();

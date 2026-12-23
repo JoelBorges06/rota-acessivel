@@ -499,3 +499,35 @@ test("Limite usa o maior valor absoluto tanto na ida quanto na volta", () => {
     assert.equal(rank([route], [], [], 11).length, 1);
   }
 });
+
+const { rankAddresses } = require("../src/address-rank");
+const addressSamples = [
+  { city: "São Luís", uf: "MA", point: [-2.5, -44.3] },
+  { city: "Campinas", uf: "SP", point: [-22.9, -47] },
+  { city: "São Paulo", uf: "SP", point: [-23.6, -46.7] },
+  { city: "Sao Paulo", uf: "SP", point: [-23.5, -46.6] },
+];
+test("cidade e UF prevalecem sobre GPS distante, ignorando acentos", () => {
+  const [ma, campinas, far, near] = addressSamples;
+  assert.deepEqual(
+    rankAddresses(addressSamples, { city: "São Paulo", uf: "SP" }, ma.point),
+    [near, far, campinas, ma],
+  );
+});
+test("sem GPS mantém relevância dentro do estado e inclui outras regiões", () => {
+  const [ma, ...sp] = addressSamples;
+  assert.deepEqual(rankAddresses(addressSamples, { uf: "SP" }), [...sp, ma]);
+  assert.deepEqual(rankAddresses(addressSamples, {}), addressSamples);
+});
+test("GPS ordena todo o Brasil e resultados locais entram antes do corte", () => {
+  const [ma, campinas, far, near] = addressSamples;
+  assert.deepEqual(rankAddresses(addressSamples, {}, near.point), [
+    near,
+    far,
+    campinas,
+    ma,
+  ]);
+  const list = rankAddresses([...Array(8).fill(ma), near], { uf: "SP" });
+  assert.equal(list.length, 6);
+  assert.equal(list[0], near);
+});

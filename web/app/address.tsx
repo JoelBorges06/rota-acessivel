@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
 
-import { position, type Area } from "./location";
+import { rankAddresses } from "../../src/address-rank";
+import { nearbyPoint, refreshNearby, position, type Area } from "./location";
 import Icon from "./planner-icon";
 import { formatPlace, type Place } from "./place";
 async function findPlaces(
@@ -10,6 +11,18 @@ async function findPlaces(
   signal: AbortSignal,
   automatic: boolean,
 ) {
+  const near = nearbyPoint();
+  const inRegion =
+    near &&
+    (!region.uf ||
+      (region.city
+        ? Math.hypot(near[0] - region.center[0], near[1] - region.center[1]) <
+          0.3
+        : region.bounds &&
+          near.every(
+            (v, i) => v >= region.bounds![0][i] && v <= region.bounds![1][i],
+          )));
+  const center = inRegion ? near : region.zoom > 4 ? region.center : null;
   if (!automatic && !process.env.NEXT_PUBLIC_PAGES_PATH)
     return fetch("/enderecos", {
       method: "POST",
@@ -17,19 +30,14 @@ async function findPlaces(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         q: query,
-        center:
-          region.zoom > 4
-            ? region.center.map((v) => Number(v.toFixed(2)))
-            : null,
+        center: center?.map((v) => Number(v.toFixed(2))) ?? null,
       }),
     });
   const params = new URLSearchParams({
     q: query.trim(),
     bbox: "-74,-34,-28,6",
-    ...(region.zoom > 4
-      ? { lat: region.center[0].toFixed(2), lon: region.center[1].toFixed(2) }
-      : {}),
-    limit: "6",
+    ...(center ? { lat: center[0].toFixed(2), lon: center[1].toFixed(2) } : {}),
+    limit: "24",
   });
   const res = await fetch("https://photon.komoot.io/api/?" + params, {
     signal,
@@ -208,7 +216,7 @@ export default function Address({
       const list: Place[] = await res.json();
       if (n !== seq.current) return;
       searching.current = !!list.length;
-      setResults(list);
+      setResults(rankAddresses(list, region, nearbyPoint()));
       setMessage(
         list.length
           ? ""
@@ -285,6 +293,7 @@ export default function Address({
               suggest(e.target.value);
             }}
             onFocus={() => {
+              void refreshNearby();
               if (!point && !loading && !results.length) suggest(text);
             }}
             className="min-w-0 cursor-text"
