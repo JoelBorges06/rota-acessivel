@@ -31,7 +31,7 @@ async function verify() {
     assert.equal(item.url, base + name);
     const digest = crypto.createHash("sha256").update(await read(name)).digest();
     assert.equal(digest.toString("base64url"), item.hash);
-    assert.equal(digest.toString("hex"), item.key);
+    if (item === data.launchAsset) assert.equal(digest.toString("hex"), item.key);
   }
   console.log(runtime, data.id, data.createdAt, data.extra.revision);
 }

@@ -1,6 +1,6 @@
 {
   "name": "rota-mobile",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "main": "expo/AppEntry",
   "scripts": {
@@ -13,6 +13,7 @@
     "expo-file-system": "~19.0.24",
     "expo-location": "~19.0.8",
     "expo-speech": "~14.0.8",
+    "expo-splash-screen": "~31.0.13",
     "expo-task-manager": "~14.0.9",
     "expo-updates": "29.0.20",
     "react": "19.1.0",

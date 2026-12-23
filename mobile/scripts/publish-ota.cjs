@@ -10,7 +10,8 @@ fs.mkdirSync(output, { recursive: true });
 function asset(file, ext) {
   const data = fs.readFileSync(path.resolve(__dirname, "../dist", file));
   const digest = crypto.createHash("sha256").update(data).digest();
-  const key = digest.toString("hex");
+  // Expo Asset resolves images by Metro's exported key. Integrity uses SHA-256.
+  const key = ext ? path.basename(file) : digest.toString("hex");
   const filename = key + (ext ? "." + ext : ".js");
   fs.writeFileSync(path.join(output, filename), data);
   return {

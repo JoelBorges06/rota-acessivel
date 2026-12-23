@@ -66,6 +66,8 @@ export default function MapView({
     }
     m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
     m.on("load", () => {
+      (window as Window & { rotaMapReady?: boolean }).rotaMapReady = true;
+      window.dispatchEvent(new Event("rota-map-ready"));
       m.addSource("way", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
