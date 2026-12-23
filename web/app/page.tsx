@@ -490,9 +490,12 @@ export default function Page() {
   return (
     <main className="grid md:grid-cols-[390px_1fr] md:h-dvh">
       <aside className="order-2 md:order-first overflow-auto bg-white p-5 shadow-lg">
-        <header className="flex justify-between items-center">
-          <h1 className="font-bold text-2xl tracking-tight">
-            Rota<span className="text-emerald-800">Acessível</span>
+        <header className="flex flex-wrap justify-between items-center gap-2">
+          <h1 className="flex items-center gap-2 font-bold text-2xl tracking-tight">
+            <img src={`${pages}/rota.svg`} width={42} height={42} alt="" />
+            <span>
+              Rota<span className="text-emerald-800">Acessível</span>
+            </span>
           </h1>
           <span className="rounded-full bg-teal-50 text-teal-900 text-xs px-3 py-2">
             {demo ? "Demonstração" : token ? "Minha conta" : "Local"}

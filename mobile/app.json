@@ -2,7 +2,8 @@
   "expo": {
     "name": "Rota Acessível Beta",
     "slug": "rota-acessivel",
-    "version": "0.2.0",
+    "version": "0.2.1",
+    "icon": "./assets/icon.png",
     "platforms": ["ios", "android"],
     "ios": {
       "bundleIdentifier": "com.joelborges06.rotaacessivel",
@@ -11,7 +12,11 @@
       }
     },
     "android": {
-      "versionCode": 2,
+      "versionCode": 3,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive.png",
+        "backgroundColor": "#00645c"
+      },
       "package": "com.joelborges06.rotaacessivel.beta",
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
