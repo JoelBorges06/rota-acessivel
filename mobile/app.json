@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Rota Acessível",
+    "name": "Rota Acessível Beta",
     "slug": "rota-acessivel",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "platforms": ["ios", "android"],
     "ios": {
       "bundleIdentifier": "com.joelborges06.rotaacessivel",
@@ -11,7 +11,8 @@
       }
     },
     "android": {
-      "package": "com.joelborges06.rotaacessivel",
+      "versionCode": 2,
+      "package": "com.joelborges06.rotaacessivel.beta",
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "plugins": [

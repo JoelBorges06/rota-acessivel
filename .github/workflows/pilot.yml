@@ -3,8 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/pilot.yml"
+env:
+  EXPO_PUBLIC_WEB_URL: https://joelborges06.github.io/rota-acessivel/
+  ROTA_ANDROID_UPDATES: "1"
+  EXPO_NO_TELEMETRY: "1"
 permissions:
   contents: read
 concurrency:
@@ -12,11 +14,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   web:
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      runtime: ${{ steps.version.outputs.runtime }}
+      apk: ${{ steps.version.outputs.apk }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,6 +38,23 @@ jobs:
           npm run build -w web
           test -s web/out/salvador-dem.bin
           test -s web/out/index.html
+      - run: npm ci --prefix mobile
+      - run: node node_modules/typescript/bin/tsc -p mobile --noEmit
+      - id: version
+        run: |
+          runtime=$(node mobile/scripts/runtime.cjs)
+          echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
+          if ! git show-ref --verify --quiet "refs/tags/android-$runtime"; then
+            echo "apk=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "MOBILE_REVISION=$(git log -1 --format=%H -- mobile src)" >> "$GITHUB_ENV"
+          echo "MOBILE_DATE=$(git log -1 --format=%cI -- mobile src)" >> "$GITHUB_ENV"
+      - run: npx expo export --platform android --output-dir dist
+        working-directory: mobile
+      - name: Assinar pacote Android
+        env:
+          ROTA_OTA_KEY: ${{ secrets.ROTA_OTA_KEY }}
+        run: node mobile/scripts/publish-ota.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web/out
@@ -47,11 +71,11 @@ jobs:
       - id: publish
         uses: actions/deploy-pages@v4
   android:
-    needs: deploy
+    needs: [web, deploy]
+    if: needs.web.outputs.apk == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      EXPO_PUBLIC_WEB_URL: https://joelborges06.github.io/rota-acessivel/
       NODE_ENV: production
     defaults:
       run:
@@ -72,18 +96,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci --include=dev
       - run: npx expo prebuild --platform android --no-install
-      - name: Compilar APK de teste com assinatura temporária
+      - name: Preparar assinatura Android
+        env:
+          STORE: ${{ secrets.ROTA_ANDROID_STORE }}
+          PASSWORD: ${{ secrets.ROTA_ANDROID_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$STORE" | base64 -d > "$RUNNER_TEMP/rota.p12"
+          alias=$(keytool -J-Duser.language=en -list -v -keystore "$RUNNER_TEMP/rota.p12" -storetype PKCS12 -storepass:env PASSWORD | sed -n 's/^Alias name: //p')
+          test -n "$alias"
+          keytool -importkeystore -noprompt -srckeystore "$RUNNER_TEMP/rota.p12" -srcstoretype PKCS12 -srcstorepass:env PASSWORD -srcalias "$alias" -destkeystore "$RUNNER_TEMP/rota.jks" -deststoretype JKS -deststorepass android -destkeypass android -destalias androiddebugkey
+          mv "$RUNNER_TEMP/rota.jks" android/app/debug.keystore
+      - name: Compilar e verificar APK
         run: |
           cd android
-          keytool -genkeypair -noprompt -keystore test.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Rota Acessivel Teste"
-          mv test.keystore app/debug.keystore
+          grep -q 'updates.CODE_SIGNING_CERTIFICATE' app/src/main/AndroidManifest.xml
+          grep -q '${{ needs.web.outputs.runtime }}' app/src/main/AndroidManifest.xml
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
           cp app/build/outputs/apk/release/app-release.apk ../Rota-Acessivel.apk
           cd ..
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --verbose Rota-Acessivel.apk
-          "$tools/aapt" dump badging Rota-Acessivel.apk | grep "package: name='com.joelborges06.rotaacessivel'"
+          "$tools/aapt" dump badging Rota-Acessivel.apk | grep "package: name='com.joelborges06.rotaacessivel.beta'"
           sha256sum Rota-Acessivel.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -93,3 +128,20 @@ jobs:
             mobile/SHA256SUMS
           retention-days: 14
           if-no-files-found: error
+
+  release:
+    needs: [web, android]
+    if: needs.web.outputs.apk == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Rota-Acessivel-Android
+      - run: sha256sum -c SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-${{ needs.web.outputs.runtime }}
+        run: |
+          gh release create "$TAG" Rota-Acessivel.apk SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Rota Android Beta $TAG" --notes "APK Android Beta"
