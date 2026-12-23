@@ -49,7 +49,7 @@ class Api {
   async mobility(@Headers("authorization") token: string) {
     const user = await owner(token);
     const { rows } = await pool.query(
-      "SELECT profile, avoid FROM mobility_profiles WHERE owner_id=$1",
+      'SELECT profile, avoid, max_grade AS "maxGrade" FROM mobility_profiles WHERE owner_id=$1',
       [user],
     );
     return rows[0] ?? { profile: null, avoid: [] };
@@ -58,13 +58,18 @@ class Api {
   @Put("mobility")
   async saveMobility(
     @Headers("authorization") token: string,
-    @Body() data: { profile: string; avoid: string[] },
+    @Body()
+    data: { profile: string; avoid: string[]; maxGrade?: number | null },
   ) {
     const user = await owner(token);
     if (
       typeof data?.profile !== "string" ||
       !Object.hasOwn(profiles, data.profile) ||
       !Array.isArray(data.avoid) ||
+      (data.maxGrade != null &&
+        (!Number.isFinite(data.maxGrade) ||
+          data.maxGrade < 0 ||
+          data.maxGrade > 100)) ||
       data.avoid.length > types.length ||
       data.avoid.some((t) => !types.includes(t))
     )
@@ -72,10 +77,17 @@ class Api {
     const avoid = new Set(data.avoid);
     if (avoid.has("Ladeira")) avoid.add("Subida íngreme");
     const { rows } = await pool.query(
-      `INSERT INTO mobility_profiles(owner_id,profile,avoid) VALUES ($1,$2,$3)
-       ON CONFLICT(owner_id) DO UPDATE SET profile=EXCLUDED.profile,avoid=EXCLUDED.avoid
-       RETURNING profile,avoid`,
-      [user, data.profile, [...avoid]],
+      `INSERT INTO mobility_profiles(owner_id,profile,avoid,max_grade) VALUES ($1,$2,$3,$4)
+       ON CONFLICT(owner_id) DO UPDATE SET profile=EXCLUDED.profile,avoid=EXCLUDED.avoid,
+       max_grade=CASE WHEN $5 THEN EXCLUDED.max_grade ELSE mobility_profiles.max_grade END
+       RETURNING profile,avoid,max_grade AS "maxGrade"`,
+      [
+        user,
+        data.profile,
+        [...avoid],
+        data.maxGrade ?? null,
+        data.maxGrade !== undefined,
+      ],
     );
     return rows[0];
   }

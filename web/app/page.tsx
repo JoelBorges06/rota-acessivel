@@ -44,6 +44,8 @@ const pilot = (sample as Route[]).map((r, i) => ({
     instruction: String(instruction),
   })),
 }));
+const percent = (value: number) =>
+  value.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%";
 function TerrainChart({ data, local }: { data: Terrain; local: boolean }) {
   const { levels, start, end, step, peak } = data;
   const low = Math.min(...levels),
@@ -79,7 +81,7 @@ function TerrainChart({ data, local }: { data: Terrain; local: boolean }) {
         <p>
           Maior inclinação ·{" "}
           {levels[end] > levels[start] ? "subida" : "descida"} de cerca de{" "}
-          {Math.round(peak)}% entre {meters(start)} e {meters(end)} m da origem.
+          {percent(peak)} entre {meters(start)} e {meters(end)} m da origem.
         </p>
       )}
       <small className="mt-2">
@@ -202,6 +204,15 @@ export default function Page() {
   const [profile, setProfile] = useState("Cadeira de rodas"),
     [avoid, setAvoid] = useState(defaults("Cadeira de rodas"));
   const [account, setAccount] = useState("");
+  const [limit, setLimit] = useState<string | null>(null);
+  const maxGrade =
+    limit === null
+      ? null
+      : /^\d{1,3}([.,]\d{1,2})?$/.test(limit)
+        ? Number(limit.replace(",", "."))
+        : NaN;
+  const invalid =
+    maxGrade !== null && (!Number.isFinite(maxGrade) || maxGrade > 100);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -233,7 +244,7 @@ export default function Page() {
   const demError = settled && !grid;
   const measured = grid?.measured ?? routes;
   useEffect(() => {
-    if (!routes.length) return;
+    if (!routes.length || settled) return;
     const controller = new AbortController();
     measure(routes, controller.signal)
       .then((data) => {
@@ -246,12 +257,18 @@ export default function Page() {
         if (!controller.signal.aborted) setAnalysis({ routes });
       });
     return () => controller.abort();
-  }, [routes, attempt]);
+  }, [routes, attempt, settled]);
   const ranked = useMemo(
-    () => rank(measured, items, avoid),
-    [measured, items, avoid],
+    () => (invalid || loading ? [] : rank(measured, items, avoid, maxGrade)),
+    [measured, items, avoid, maxGrade, invalid, loading],
   );
   const current = ranked[selected] || ranked[0];
+  function changeLimit(value: string | null) {
+    setLimit(value);
+    select(0);
+    setFeedback("");
+    if (hasRoutes) newSession((s) => s + 1);
+  }
   async function request(resource: string, method = "GET", body?: unknown) {
     const res = await fetch(api + "/" + resource, {
       method,
@@ -276,6 +293,7 @@ export default function Page() {
   useEffect(() => {
     let live = true;
     setProfile("Cadeira de rodas");
+    setLimit(null);
     setAvoid(defaults("Cadeira de rodas"));
     select(0);
     setFeedback("");
@@ -293,6 +311,11 @@ export default function Page() {
           Array.isArray(saved.avoid)
         ) {
           setProfile(saved.profile);
+          setLimit(
+            saved.maxGrade == null
+              ? null
+              : String(saved.maxGrade).replace(".", ","),
+          );
           setAvoid(saved.avoid.filter((t: string) => types.includes(t)));
         }
       } catch {
@@ -305,6 +328,11 @@ export default function Page() {
           if (!live) return;
           if (data.profile) {
             setProfile(data.profile);
+            setLimit(
+              data.maxGrade == null
+                ? null
+                : String(data.maxGrade).replace(".", ","),
+            );
             setAvoid(data.avoid);
             select(0);
             setFeedback("Preferências da sua conta aplicadas.");
@@ -321,14 +349,15 @@ export default function Page() {
     };
   }, [account, retry]);
   async function saveProfile() {
+    if (invalid) return;
     setSaving(true);
     try {
       if (!auth)
         localStorage.setItem(
           "rota-profile-v1",
-          JSON.stringify({ profile, avoid }),
+          JSON.stringify({ profile, avoid, maxGrade }),
         );
-      else await request("mobility", "PUT", { profile, avoid });
+      else await request("mobility", "PUT", { profile, avoid, maxGrade });
       if (active.current === account)
         setFeedback("Preferências salvas para os próximos trajetos.");
     } catch {
@@ -447,16 +476,36 @@ export default function Page() {
     const n = seq.current;
     const destination = points[1]!;
     const options = await walkingRoutes(origin, destination, signal);
+    // Keep the current navigation mounted until the replacement has been checked.
+    const data =
+      maxGrade === null
+        ? undefined
+        : await measure(options, signal).catch(() => undefined);
     if (signal.aborted || n !== seq.current) return;
+    const blocked =
+      maxGrade !== null &&
+      (!data || !rank(data.measured, items, avoid, maxGrade).length);
+    if (maxGrade !== null) {
+      setAnalysis({ routes: options, data });
+      if (blocked) {
+        setCollapsed(false);
+        requestAnimationFrame(() =>
+          results.current?.scrollIntoView({ block: "start" }),
+        );
+      }
+    }
     setPoints([origin, destination]);
     setFieldKeys((keys) => [keys[0] + 2, keys[1]]);
     setRoutes(options);
     select(0);
     say(
-      "Rota recalculada da posição atual com suas preferências. Confira as barreiras.",
+      blocked
+        ? "Navegação interrompida. Não foi possível confirmar um trajeto dentro do limite após o desvio."
+        : "Rota recalculada da posição atual com suas preferências. Confira as barreiras.",
     );
   }
   async function calculate() {
+    if (invalid || loading) return;
     newSession((s) => s + 1);
     const n = ++seq.current;
     setBusy(true);
@@ -470,7 +519,7 @@ export default function Page() {
       if (n !== seq.current) return;
       setRoutes(options);
       select(0);
-      say("Opções a pé calculadas. Confira as barreiras.");
+      say("Percursos a pé. Confira as barreiras e as condições da calçada.");
       requestAnimationFrame(() =>
         results.current?.scrollIntoView({ block: "start" }),
       );
@@ -662,10 +711,61 @@ export default function Page() {
             </details>
           </fieldset>
         </fieldset>
+        <fieldset className="grade-limit" disabled={loading || saving}>
+          <label className="route-choice">
+            <Icon name="slope" />
+            <span>Limitar inclinação máxima</span>
+            <input
+              type="checkbox"
+              checked={limit !== null}
+              onChange={(e) => changeLimit(e.target.checked ? "" : null)}
+            />
+          </label>
+          {limit !== null && (
+            <>
+              <div className="grade-field">
+                <label htmlFor="max-grade">Subidas e descidas</label>
+                <input
+                  id="max-grade"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={limit}
+                  placeholder="Ex. 6,5"
+                  aria-invalid={invalid}
+                  aria-describedby="grade-hint"
+                  onChange={(e) => changeLimit(e.target.value)}
+                />
+                <span>%</span>
+              </div>
+              <div className="grade-presets">
+                {[3, 5, 8, 10].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={value === maxGrade}
+                    onClick={() => changeLimit(String(value))}
+                  >
+                    {value}%
+                  </button>
+                ))}
+              </div>
+              <small id="grade-hint" role="status">
+                {invalid
+                  ? "Informe de 0 a 100%, com até duas casas decimais."
+                  : "Só entram rotas com inclinação estimada dentro do limite em todos os trechos avaliados."}
+              </small>
+              <small>
+                Estimativa em trechos de cerca de 90 m. Rampas curtas podem
+                passar despercebidas.
+              </small>
+            </>
+          )}
+        </fieldset>
         {!demo && (
           <button
             className="go"
-            disabled={busy || points.includes(null)}
+            disabled={busy || loading || invalid || points.includes(null)}
             onClick={calculate}
           >
             <Icon name="route" />
@@ -675,6 +775,19 @@ export default function Page() {
         <div ref={results} role="status" className="text-sm py-3">
           {msg}
         </div>
+        {hasRoutes && maxGrade !== null && !invalid && (
+          <p className="grade-result" role="status">
+            {!settled
+              ? "Verificando a inclinação antes de liberar a navegação…"
+              : ranked.length
+                ? `Limite de ${percent(maxGrade)} · ${ranked.length} de ${routes.length} opções dentro do limite estimado.`
+                : `Nenhuma rota confirmada até ${percent(maxGrade)}. ` +
+                  (measured.some((r) => !r.terrain)
+                    ? "Há opções sem elevação suficiente para verificar."
+                    : "Todas as opções encontradas ultrapassam o limite.") +
+                  " Tente outra origem ou destino."}
+          </p>
+        )}
         {hasRoutes && (
           <small>
             Obras e bloqueios sempre contam. A elevação ajuda a comparar rotas
@@ -702,7 +815,7 @@ export default function Page() {
                   Tentar de novo
                 </button>
               </>
-            ) : !grid ? (
+            ) : maxGrade !== null ? null : !grid ? (
               "Calculando elevação…"
             ) : measured.some((r) => !r.terrain) ? (
               "Cobertura incompleta ou trajeto fora do intervalo de 90 m a 100 km. A ordem considera apenas relatos e distância."
@@ -734,7 +847,7 @@ export default function Page() {
               <small>
                 ↑ {Math.round(v.route.terrain.up)} m · ↓{" "}
                 {Math.round(v.route.terrain.down)} m · Inclinação máx. ≈{" "}
-                {Math.round(v.route.terrain.peak)}%
+                {percent(v.route.terrain.peak)}
               </small>
             )}
           </button>
@@ -747,7 +860,7 @@ export default function Page() {
             {current.alerts.map((o) => o.type).join(", ")}
           </p>
         )}
-        <fieldset disabled={loading || saving}>
+        <fieldset disabled={loading || saving || invalid}>
           {(account || !auth) && !demo && !loadFailed && (
             <button
               type="button"

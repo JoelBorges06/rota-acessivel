@@ -53,4 +53,5 @@ export function rank(
   routes: Route[],
   records: Obstacle[],
   preferences: string[],
+  maxGrade?: number | null,
 ): Result[];

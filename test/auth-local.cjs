@@ -24,6 +24,7 @@ async function test() {
   const other = "teste-" + randomUUID() + "@example.com";
   const profile = {
     profile: "Mobilidade reduzida",
+    maxGrade: 6.5,
     avoid: ["Ladeira", "Escada"],
   };
   const mobility = (token, body) =>
@@ -51,6 +52,12 @@ async function test() {
       (await mobility(token, { ...profile, avoid: ["desconhecida"] })).status,
       400,
     );
+    for (const maxGrade of [-1, 101, "8"]) {
+      assert.equal(
+        (await mobility(token, { ...profile, maxGrade })).status,
+        400,
+      );
+    }
     assert.equal((await mobility(token, profile)).status, 200);
     assert.ok(!(await auth.signOut()).error);
     const second = await auth.signUp({ email: other, password: randomUUID() });

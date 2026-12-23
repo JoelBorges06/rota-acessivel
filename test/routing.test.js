@@ -339,3 +339,42 @@ test("Catálogo de cidades inclui as 27 UFs e coordenadas brasileiras", () => {
     ),
   );
 });
+
+test("Limite de inclinação exclui picos acima do teto e elevação desconhecida", () => {
+  const base = { ...short, m: 120 };
+  const safe = {
+    ...base,
+    m: 300,
+    terrain: { peak: 6.5, climb: 6.5, up: 10, down: 2 },
+  };
+  const steep = {
+    ...base,
+    terrain: { peak: 6.501, climb: 0, up: 0, down: 12 },
+  };
+  const options = [base, steep, safe];
+  assert.equal(rank(options, [], []).length, 3);
+  assert.deepEqual(
+    rank(options, [], [], 6.5).map((r) => r.route),
+    [safe],
+  );
+  assert.equal(rank(options, [], ["Ladeira"], 6).length, 0);
+  assert.equal(rank(options, [], [], NaN).length, 0);
+  assert.equal(
+    rank([{ ...safe, terrain: { ...safe.terrain, peak: 0 } }, base], [], [], 0)
+      .length,
+    1,
+  );
+});
+test("Limite usa o maior valor absoluto tanto na ida quanto na volta", () => {
+  const { terrain } = require("../src/routing");
+  const points = [
+    [-23.56, -46.65],
+    [-23.557, -46.65],
+  ];
+  for (const path of [points, [...points].reverse()]) {
+    const t = terrain(path, ([lat]) => 100 + (lat + 23.56) * 11119.5);
+    const route = { ...short, path, terrain: t };
+    assert.equal(rank([route], [], [], 9).length, 0);
+    assert.equal(rank([route], [], [], 11).length, 1);
+  }
+});

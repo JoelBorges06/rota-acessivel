@@ -16,5 +16,13 @@ jobs:
       - run: node node_modules/typescript/bin/tsc -p mobile --noEmit
       - run: npm run build
       - run: npm run db:setup
+      - name: Verificar limite de inclinação salvo por conta
+        run: |
+          node scripts/auth.cjs
+          docker compose -f compose.yaml -f compose.auth.yaml up -d auth
+          npm start -w api &
+          curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:9999/health
+          curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:3001/health
+          node test/auth-local.cjs
       - if: always() && hashFiles('.env') != ''
-        run: docker compose down
+        run: docker compose down --remove-orphans

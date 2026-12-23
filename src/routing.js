@@ -226,7 +226,17 @@
     return pieces;
   }
 
-  function rank(routes, records, preferences) {
+  function rank(routes, records, preferences, maxGrade = null) {
+    // Compare the absolute peak before rounding or ranking. Unknown is not flat.
+    if (maxGrade !== null) {
+      routes = routes.filter(
+        ({ terrain }) =>
+          Number.isFinite(maxGrade) &&
+          Number.isFinite(terrain?.peak) &&
+          terrain.peak >= 0 &&
+          terrain.peak <= maxGrade,
+      );
+    }
     const compare = routes.every((r) => r.terrain);
     function slopeCost(route) {
       if (!compare) return 0;
