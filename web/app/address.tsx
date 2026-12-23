@@ -216,7 +216,7 @@ export default function Address({
       const list: Place[] = await res.json();
       if (n !== seq.current) return;
       searching.current = !!list.length;
-      setResults(rankAddresses(list, region, nearbyPoint()));
+      setResults(rankAddresses(list, region, nearbyPoint(), query));
       setMessage(
         list.length
           ? ""

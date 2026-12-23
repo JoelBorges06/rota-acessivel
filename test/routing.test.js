@@ -531,3 +531,20 @@ test("GPS ordena todo o Brasil e resultados locais entram antes do corte", () =>
   assert.equal(list.length, 6);
   assert.equal(list[0], near);
 });
+
+test("nome exato vem antes de correspondência parcial mais próxima na mesma cidade", () => {
+  const near = {
+    ...addressSamples[2],
+    title: "Centro Empresarial Farol da Barra",
+  };
+  const exact = { ...addressSamples[3], title: "Farol da Barra" };
+  assert.deepEqual(
+    rankAddresses(
+      [near, exact],
+      { city: "São Paulo", uf: "SP" },
+      near.point,
+      "farol da barra",
+    ),
+    [exact, near],
+  );
+});

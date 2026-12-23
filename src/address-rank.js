@@ -12,7 +12,8 @@ function proximity([a, b], [x, y]) {
     Math.cos(a * rad) * Math.cos(x * rad) * Math.sin(((b - y) * rad) / 2) ** 2
   );
 }
-function rankAddresses(places, region, near) {
+function rankAddresses(places, region, near, query) {
+  const term = normalize(query);
   const city = normalize(region.city),
     uf = normalize(region.uf);
   return places
@@ -21,10 +22,14 @@ function rankAddresses(places, region, near) {
       return {
         place,
         group: local ? (city && normalize(place.city) === city ? 0 : 1) : 2,
+        exact: term && term === normalize(place.title) ? 1 : 0,
         distance: near ? proximity(near, place.point) : 0,
       };
     })
-    .sort((a, b) => a.group - b.group || a.distance - b.distance)
+    .sort(
+      (a, b) =>
+        a.group - b.group || b.exact - a.exact || a.distance - b.distance,
+    )
     .slice(0, 6)
     .map((item) => item.place);
 }
