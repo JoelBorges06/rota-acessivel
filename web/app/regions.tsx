@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { brazil, position, type Area } from "./location";
 import states from "./estados.json";
+import { Tick, moveChoice, outside } from "./picker";
 import Icon from "./planner-icon";
 type City = [number, string, keyof typeof states, number, number];
 const label = (c: City) => c[1] + ", " + c[2];
@@ -186,15 +187,51 @@ export default function Regions({
       request.current++;
     };
   }, [retry]);
-  const filtered = useMemo(
-    () =>
-      cities.filter(
-        (c) =>
-          (!uf || c[2] === uf) &&
-          normalize(label(c)).includes(normalize(query)),
-      ),
-    [cities, uf, query],
-  );
+
+  const search = useRef<HTMLInputElement>(null),
+    list = useRef<HTMLDivElement>(null);
+  const term = normalize(query);
+  const previous = cities.find((c) => String(c[0]) === recent[0]);
+  const matches = uf
+    ? []
+    : Object.entries(states).filter(
+        ([id, name]) =>
+          normalize(name).includes(term) || id.toLowerCase().startsWith(term),
+      );
+  const selectedUf =
+    matches.length === 1
+      ? matches[0][0]
+      : matches.find(([id]) => id.toLowerCase() === term)?.[0] ||
+        (!term
+          ? previous?.[2] || (recent[0] in states && recent[0]) || ""
+          : "");
+  function switchStage(id: string) {
+    setUf(id);
+    setQuery("");
+    setCity(previous?.[2] === id ? String(previous[0]) : "");
+    requestAnimationFrame(() => {
+      if (list.current) list.current.scrollTop = 0;
+      search.current?.focus({ preventScroll: true });
+    });
+  }
+  const filtered = useMemo(() => {
+    if (!uf && term.length < 2) return [];
+    const options = cities.filter(
+      (c) => (!uf || c[2] === uf) && normalize(c[1]).includes(term),
+    );
+    if (!uf)
+      return options
+        .sort(
+          (a, b) =>
+            Number(normalize(b[1]).startsWith(term)) -
+            Number(normalize(a[1]).startsWith(term)),
+        )
+        .slice(0, 40);
+    const first = options.find((c) => String(c[0]) === recent[0]);
+    return first && !term
+      ? [first, ...options.filter((c) => c !== first)]
+      : options;
+  }, [uf, term, cities, recent]);
   return (
     <>
       <button
@@ -227,34 +264,50 @@ export default function Regions({
       )}
       <dialog
         ref={dialog}
+        className="regions"
         aria-labelledby="regionTitle"
+        onClick={outside}
         onClose={() => {
           request.current++;
           setPending(false);
           setNotice("");
           restored.current = true;
+          setQuery("");
+          setUf("");
+          setCity("");
         }}
       >
         <div className="between">
           <h2 id="regionTitle">Escolha sua localização</h2>
-          <button aria-label="Fechar" onClick={() => dialog.current?.close()}>
-            ×
+          <button
+            className="dismiss"
+            aria-label="Fechar"
+            onClick={() => dialog.current?.close()}
+          >
+            <Icon name="close" />
           </button>
         </div>
-        <p>
-          Use o GPS para centralizar o mapa ou escolha uma região. Vamos lembrar
-          sua escolha neste dispositivo.
-        </p>
-        <button
-          className="location-button"
-          disabled={pending}
-          onClick={() => gps(cities)}
-        >
-          <Icon name="gps" />
-          Usar minha localização
-        </button>
+        {uf ? (
+          <button
+            className="return-state"
+            onClick={() => switchStage("")}
+            aria-label="Voltar aos estados"
+          >
+            <Icon name="back" />
+            {states[uf as keyof typeof states]} · {uf}
+          </button>
+        ) : (
+          <button
+            className="location-button"
+            disabled={pending}
+            onClick={() => gps(cities)}
+          >
+            <Icon name="gps" />
+            Usar minha localização
+          </button>
+        )}
         <small role="status">{notice}</small>
-        {!cities.length && !pending && (
+        {!cities.length && !pending && notice && (
           <button
             onClick={() => {
               setNotice("");
@@ -264,102 +317,128 @@ export default function Regions({
             Recarregar cidades
           </button>
         )}
-        <label htmlFor="state">Estado ou Distrito Federal</label>
-        <select
-          id="state"
-          value={uf}
-          onChange={(e) => {
-            setUf(e.target.value);
-            setCity("");
-            setQuery("");
-          }}
-        >
-          <option value="">Todo o Brasil</option>
-          {Object.entries(states).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name} · {id}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="town">Pesquisar cidade</label>
-        <input
-          id="town"
-          type="search"
-          value={query}
-          placeholder="Digite o nome da cidade"
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setCity("");
-          }}
-        />
-        {query && (
-          <div className="matches">
-            {filtered.slice(0, 6).map((c) => (
-              <button key={c[0]} onClick={() => choose(String(c[0]))}>
-                {label(c)}
+        <div onKeyDown={moveChoice}>
+          <label htmlFor={uf ? "town" : "state"}>
+            {uf ? "Cidade" : "Estado ou Distrito Federal"}
+          </label>
+          <div className="find">
+            <Icon name="search" />
+            <input
+              ref={search}
+              id={uf ? "town" : "state"}
+              type="search"
+              autoComplete="off"
+              value={query}
+              placeholder={
+                uf ? "Pesquisar cidade" : "Pesquisar estado, sigla ou cidade"
+              }
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setCity("");
+                if (list.current) list.current.scrollTop = 0;
+              }}
+            />
+          </div>
+          <div className="choices" ref={list}>
+            {matches.map(([id, name]) => (
+              <button
+                className="pick"
+                key={id}
+                aria-pressed={id === selectedUf}
+                onClick={() => switchStage(id)}
+              >
+                <span className="abbr">{id}</span>
+                {name}
+                <Tick active={id === selectedUf} />
               </button>
             ))}
-            {!filtered.length && "Cidade não encontrada."}
+            {!uf && filtered.length > 0 && <h3>Cidades</h3>}
+            {filtered.map((c) => (
+              <button
+                className="pick"
+                aria-pressed={city === String(c[0])}
+                key={c[0]}
+                onClick={() => {
+                  setCity(String(c[0]));
+                  if (!uf) {
+                    setUf(c[2]);
+                    setQuery("");
+                    if (list.current) list.current.scrollTop = 0;
+                  }
+                }}
+              >
+                <Icon name="pin" />
+                {uf ? c[1] : label(c)}
+                <Tick active={city === String(c[0])} />
+              </button>
+            ))}
+            {!matches.length && !filtered.length && (
+              <p role="status">
+                {cities.length
+                  ? "Nenhum resultado encontrado."
+                  : "Carregando cidades…"}
+              </p>
+            )}
           </div>
-        )}
-        {uf && (
+        </div>
+        {uf ? (
           <>
-            <label htmlFor="city">Cidade</label>
-            <select
-              id="city"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
+            <button
+              className="go"
+              disabled={!city}
+              onClick={() => choose(city)}
             >
-              <option value="">Ver todo o estado</option>
-              {filtered.map((c) => (
-                <option key={c[0]} value={c[0]}>
-                  {c[1]}
-                </option>
-              ))}
-            </select>
+              Confirmar cidade
+              <Icon name="arrow" />
+            </button>
+            <button
+              className="all-area"
+              disabled={!cities.length}
+              onClick={() => choose(uf)}
+            >
+              Ver todo o estado
+            </button>
           </>
-        )}
-        <button
-          className="go"
-          disabled={
-            (!!uf && !cities.length) || (!!query && !city && !filtered.length)
-          }
-          onClick={() =>
-            choose(
-              city ||
-                (query && filtered.length === 1
-                  ? String(filtered[0][0])
-                  : uf || "BR"),
-            )
-          }
-        >
-          {city || (query && filtered.length === 1)
-            ? "Confirmar cidade"
-            : uf
-              ? "Ver estado"
-              : "Ver Brasil"}
-        </button>
-        {recent.some((i) => Number(i)) && cities.length > 0 && (
+        ) : (
           <>
-            <h3>Recentes</h3>
-            <div className="matches">
-              {recent
-                .filter((i) => Number(i))
-                .map((id) => (
-                  <button key={id} onClick={() => choose(id)}>
-                    {area(id, cities)?.name}
-                  </button>
-                ))}
-            </div>
+            <button
+              className="go"
+              disabled={!selectedUf}
+              onClick={() => switchStage(selectedUf)}
+            >
+              Escolher cidade
+              <Icon name="arrow" />
+            </button>
+            <button className="all-area" onClick={() => choose("BR")}>
+              Ver Brasil
+            </button>
           </>
         )}
+        {!uf &&
+          !query &&
+          recent.some((i) => Number(i)) &&
+          cities.length > 0 && (
+            <>
+              <h3>Recentes</h3>
+              <div className="matches">
+                {recent
+                  .filter((i) => Number(i))
+                  .map((id) => (
+                    <button key={id} onClick={() => choose(id)}>
+                      {area(id, cities)?.name}
+                    </button>
+                  ))}
+              </div>
+            </>
+          )}
         <small>
-          GPS indica a sede municipal mais próxima.{" "}
+          O GPS usa a sede municipal mais próxima. Sua escolha fica neste
+          dispositivo.{" "}
           <a href="https://github.com/kelvins/municipios-brasileiros">
             Fonte das localidades
           </a>
         </small>
-      </dialog>
+      </dialog>{" "}
       <dialog ref={help} aria-label="Como usar">
         <div className="between">
           <h2>Como usar</h2>

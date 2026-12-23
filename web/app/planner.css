@@ -212,23 +212,26 @@
   padding: 0 4px;
 }
 .places {
-  border: 1px solid #cadbd9;
-  border-radius: 17px;
-  margin: 14px 0 69px;
   position: relative;
-  padding: 0 13px;
+  margin: 16px 0 70px;
+  display: grid;
+  gap: 10px;
+  padding-right: 54px;
 }
 .place {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 0 10px;
   align-items: center;
-  padding: 9px 0;
-  min-height: 64px;
+  padding: 9px 12px;
+  min-height: 69px;
+  border: 1px solid #bbcfcc;
+  border-radius: 14px;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
-.place-0 {
-  border-bottom: 1px solid #dde7e6;
-}
+
 .place > svg {
   grid-row: 1/3;
   color: var(--brand);
@@ -239,7 +242,7 @@
   margin: 0;
 }
 .place > div {
-  padding-right: 43px;
+  min-width: 0;
   align-items: center;
   gap: 2px;
 }
@@ -275,7 +278,7 @@
 }
 .swap {
   position: absolute;
-  right: 9px;
+  right: 0;
   top: calc(50% - 22px);
   width: 44px;
   height: 44px;
@@ -300,15 +303,12 @@
   left: 0;
   bottom: -55px;
 }
-.planner .profile > label,
+.profile-control label,
 .planner .route-options legend {
   font-size: 16px;
   margin: 0 0 8px;
 }
-.planner .profile select {
-  height: 52px;
-  font-weight: 600;
-}
+
 .planner .route-options {
   margin-top: 17px;
 }
@@ -460,8 +460,8 @@
     margin: 8px 0 68px;
   }
   .place {
-    min-height: 60px;
-    padding: 6px 0;
+    min-height: 65px;
+    padding: 7px 10px;
   }
   .prefs {
     display: flex;
@@ -658,5 +658,270 @@
 @media (max-height: 520px) and (max-width: 899px) {
   .planner:not(.compact):not(:has(.nav-panel)) {
     --sheet: 46dvh;
+  }
+}
+
+.planner .place:has(input:focus),
+.planner .find:focus-within,
+#profile[aria-expanded="true"] {
+  border-color: #00645c;
+  background: #f2fbf7;
+  box-shadow:
+    inset 0 0 0 1px #00645c,
+    0 0 0 3px #00645c18;
+}
+.place input:focus-visible,
+.find input:focus-visible {
+  outline: none;
+}
+.planner
+  :is(input, select, button, summary):focus-visible:not(
+    .place input,
+    .find input,
+    .route-choice input
+  ) {
+  outline-color: #00645c;
+}
+.planner header > button:focus-visible {
+  outline-color: #dcff08 !important;
+}
+.planner .place input {
+  background: transparent;
+}
+.place > div button {
+  min-width: 40px;
+}
+.planner .place > .w-full {
+  min-height: 48px;
+}
+.planner .place > .w-full:hover,
+.planner dialog .pick:hover {
+  background: #f0f8f5;
+}
+.planner #profile,
+.planner .find,
+.planner dialog .pick,
+.planner .return-state,
+.planner dialog .dismiss {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #103538;
+  font-size: 16px;
+  min-height: 50px;
+  text-align: left;
+}
+.planner #profile,
+.planner .find {
+  width: 100%;
+  background: white;
+  border: 1px solid #bbcfcc;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.planner #profile {
+  height: 54px;
+  margin-bottom: 14px;
+}
+.planner #profile svg,
+.planner .find svg {
+  color: var(--brand);
+}
+#profile svg:last-child {
+  margin-left: auto;
+}
+#profile[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.planner .find input {
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  cursor: text;
+}
+.planner .find input::placeholder {
+  color: #526970;
+}
+.planner dialog:is(.profile-list, .regions) {
+  box-shadow: 0 10px 42px #052d3638;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  max-height: 95dvh;
+}
+.planner dialog.profile-list {
+  position: fixed;
+  inset: var(--position, 0) auto auto var(--anchor, 0);
+  margin: 0;
+  width: var(--width);
+  padding: 7px;
+  border: 1px solid #cfe1dd;
+  border-radius: 18px;
+}
+.profile-list .between {
+  display: none;
+}
+.planner dialog.profile-list::backdrop {
+  background: transparent;
+}
+.planner dialog.regions {
+  width: min(calc(100vw - 32px), 448px);
+  padding: 20px 24px;
+}
+.planner dialog.regions::backdrop {
+  backdrop-filter: blur(2px);
+}
+.planner dialog .pick {
+  width: 100%;
+  padding: 8px 12px;
+  min-height: 49px;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 11px;
+  font-weight: 500;
+  color: #193943;
+  white-space: normal;
+}
+.planner dialog .pick:focus-visible {
+  outline-offset: -3px;
+  outline: 2px solid #00645c;
+}
+.planner dialog .pick[aria-pressed="true"] {
+  background: #e6f7f1;
+  color: #005a51;
+  font-weight: 650;
+}
+.tick {
+  margin-left: auto;
+  border-radius: 50%;
+  border: 1.5px solid #93aba8;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+.tick svg {
+  width: 16px;
+  height: 16px;
+}
+[aria-pressed="true"] .tick,
+.pick[aria-pressed="true"] .abbr {
+  background: #00645c;
+  color: white;
+  border-color: #00645c;
+}
+.planner dialog .dismiss {
+  border-radius: 50%;
+  width: 42px;
+  min-height: 42px;
+  background: #f0f6f4;
+  color: #14564e;
+  border: 0;
+}
+.planner dialog .return-state,
+.planner dialog .all-area {
+  border: 0;
+  color: #00645c;
+  padding: 6px;
+  font-weight: 600;
+}
+.planner dialog .all-area {
+  margin: 3px auto 0;
+  width: 100%;
+}
+.planner dialog .location-button {
+  background: #e9f7f2;
+  border: none;
+  margin: 14px 0 18px;
+  min-height: 48px;
+}
+.planner dialog.regions label {
+  font-size: 16px;
+  margin: 8px 0;
+}
+.planner dialog .go {
+  gap: 10px;
+  margin-top: 10px;
+}
+.planner .choices {
+  max-height: min(304px, 35dvh);
+  overflow: auto;
+  margin-top: 12px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #68a99e #eff5f3;
+  overscroll-behavior: contain;
+}
+.planner .choices .pick {
+  min-height: 52px;
+  margin: 2px 0;
+}
+.abbr {
+  display: grid;
+  place-items: center;
+  background: #eef4f4;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #456364;
+  min-width: 37px;
+  height: 29px;
+}
+@media (max-width: 899px) {
+  .profile-control > label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .planner #profile {
+    margin-bottom: 9px;
+  }
+  .planner dialog:is(.profile-list, .regions) {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    padding: 12px 18px max(20px, env(safe-area-inset-bottom));
+    width: 100%;
+    max-width: none;
+    border-radius: 26px 26px 0 0;
+    border: 0;
+  }
+  .planner dialog.profile-list::backdrop {
+    background: #052e32a6;
+    backdrop-filter: blur(2px);
+  }
+  .planner dialog:is(.profile-list, .regions)::before {
+    content: "";
+    display: block;
+    width: 42px;
+    height: 5px;
+    border-radius: 5px;
+    margin: 0 auto 12px;
+    background: #bbcfc9;
+  }
+  .profile-list .between {
+    display: flex;
+    margin-bottom: 12px;
+  }
+  .planner .profile-list .pick {
+    min-height: 56px;
+  }
+  .planner .prefs {
+    min-height: 52px;
+  }
+}
+@media (forced-colors: active) {
+  .place input:focus-visible,
+  .find input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .pick[aria-pressed="true"] {
+    border: 2px solid Highlight;
   }
 }

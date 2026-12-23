@@ -7,6 +7,7 @@ import { detours, type SearchResult } from "../../src/detours";
 import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
+import ProfilePicker from "./picker";
 import Address from "./address";
 import { turnsFromSteps, type Step } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -745,6 +746,16 @@ export default function Page() {
             </button>
           </section>
         )}
+        <ProfilePicker
+          value={profile}
+          disabled={loading || saving}
+          onChange={(name) => {
+            setProfile(name);
+            setAvoid(defaults(name));
+            select(0);
+            setFeedback("");
+          }}
+        />
         <button
           className="prefs"
           aria-expanded={prefs}
@@ -752,8 +763,13 @@ export default function Page() {
         >
           <Icon name="settings" />
           <span>
-            {profile}
+            Barreiras e inclinação
             <small>
+              {invalid
+                ? "Revise o limite · "
+                : maxGrade !== null
+                  ? "Máx. " + percent(maxGrade) + " · "
+                  : ""}
               {avoid.length
                 ? "Evitar: " +
                   [
@@ -778,21 +794,6 @@ export default function Page() {
           className={"profile" + (prefs ? " expanded" : "")}
           disabled={loading || saving}
         >
-          <label htmlFor="profile">Como você se desloca?</label>
-          <select
-            id="profile"
-            value={profile}
-            onChange={(e) => {
-              setProfile(e.target.value);
-              setAvoid(defaults(e.target.value));
-              select(0);
-              setFeedback("");
-            }}
-          >
-            {Object.keys(profiles).map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
           <fieldset className="route-options">
             <legend>O que você quer evitar?</legend>
             {toggle(
@@ -826,57 +827,57 @@ export default function Page() {
                 .map((t) => toggle(t))}
             </details>
           </fieldset>
-        </fieldset>
-        <fieldset className="grade-limit" disabled={loading || saving}>
-          <label className="route-choice">
-            <Icon name="slope" />
-            <span>Limitar inclinação máxima</span>
-            <input
-              type="checkbox"
-              checked={limit !== null}
-              onChange={(e) => changeLimit(e.target.checked ? "" : null)}
-            />
-          </label>
-          {limit !== null && (
-            <>
-              <div className="grade-field">
-                <label htmlFor="max-grade">Subidas e descidas</label>
-                <input
-                  id="max-grade"
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={limit}
-                  placeholder="Ex. 6,5"
-                  aria-invalid={invalid}
-                  aria-describedby="grade-hint"
-                  onChange={(e) => changeLimit(e.target.value)}
-                />
-                <span>%</span>
-              </div>
-              <div className="grade-presets">
-                {[3, 5, 8, 10].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={value === maxGrade}
-                    onClick={() => changeLimit(String(value))}
-                  >
-                    {value}%
-                  </button>
-                ))}
-              </div>
-              <small id="grade-hint" role="status">
-                {invalid
-                  ? "Informe de 0 a 100%, com até duas casas decimais."
-                  : "Só entram rotas com inclinação estimada dentro do limite em todos os trechos avaliados."}
-              </small>
-              <small>
-                Estimativa em trechos de cerca de 90 m. Rampas curtas podem
-                passar despercebidas.
-              </small>
-            </>
-          )}
+          <fieldset className="grade-limit" disabled={loading || saving}>
+            <label className="route-choice">
+              <Icon name="slope" />
+              <span>Limitar inclinação máxima</span>
+              <input
+                type="checkbox"
+                checked={limit !== null}
+                onChange={(e) => changeLimit(e.target.checked ? "" : null)}
+              />
+            </label>
+            {limit !== null && (
+              <>
+                <div className="grade-field">
+                  <label htmlFor="max-grade">Subidas e descidas</label>
+                  <input
+                    id="max-grade"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={limit}
+                    placeholder="Ex. 6,5"
+                    aria-invalid={invalid}
+                    aria-describedby="grade-hint"
+                    onChange={(e) => changeLimit(e.target.value)}
+                  />
+                  <span>%</span>
+                </div>
+                <div className="grade-presets">
+                  {[3, 5, 8, 10].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={value === maxGrade}
+                      onClick={() => changeLimit(String(value))}
+                    >
+                      {value}%
+                    </button>
+                  ))}
+                </div>
+                <small id="grade-hint" role="status">
+                  {invalid
+                    ? "Informe de 0 a 100%, com até duas casas decimais."
+                    : "Só entram rotas com inclinação estimada dentro do limite em todos os trechos avaliados."}
+                </small>
+                <small>
+                  Estimativa em trechos de cerca de 90 m. Rampas curtas podem
+                  passar despercebidas.
+                </small>
+              </>
+            )}
+          </fieldset>
         </fieldset>
         {!demo && (
           <button
