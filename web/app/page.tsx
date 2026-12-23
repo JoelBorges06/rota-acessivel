@@ -1139,8 +1139,9 @@ export default function Page() {
         ))}
         <small className="mt-4">
           A estimativa de inclinação usa blocos de relevo solicitados à AWS
-          conforme a região da rota. Busca por {pages ? "Photon" : "Nominatim"}{" "}
-          · ©{" "}
+          conforme a região da rota. A partir de 3 caracteres, o texto digitado
+          é enviado ao Photon para sugerir endereços.
+          {!pages && " A busca manual usa o Nominatim."} · ©{" "}
           <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
           Rotas a pé. Só analisamos os registros disponíveis a até 25 m. Um
           trecho sem relatos pode ter barreiras. Coordenadas da rota são

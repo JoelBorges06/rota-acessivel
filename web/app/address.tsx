@@ -4,10 +4,16 @@ import type { Point } from "../../src/routing";
 import { position, type Area } from "./location";
 import Icon from "./planner-icon";
 import { formatPlace, type Place } from "./place";
-async function findPlaces(query: string, region: Area) {
-  if (!process.env.NEXT_PUBLIC_PAGES_PATH)
+async function findPlaces(
+  query: string,
+  region: Area,
+  signal: AbortSignal,
+  automatic: boolean,
+) {
+  if (!automatic && !process.env.NEXT_PUBLIC_PAGES_PATH)
     return fetch("/enderecos", {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         q: query,
@@ -26,7 +32,7 @@ async function findPlaces(query: string, region: Area) {
     limit: "6",
   });
   const res = await fetch("https://photon.komoot.io/api/?" + params, {
-    signal: AbortSignal.timeout(12000),
+    signal,
   });
   if (!res.ok) return res;
   const { features } = await res.json();
@@ -77,6 +83,13 @@ export default function Address({
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const request = useRef<AbortController | null>(null);
+  function cancelSearch() {
+    window.clearTimeout(timer.current);
+    request.current?.abort();
+    request.current = null;
+  }
   const searching = useRef(false);
   const seq = useRef(0);
   const latestChoose = useRef(choose);
@@ -88,6 +101,7 @@ export default function Address({
     setMessage("");
     setResults([]);
     return () => {
+      cancelSearch();
       seq.current++;
       searching.current = false;
     };
@@ -95,6 +109,7 @@ export default function Address({
   const title = index ? "Destino" : "Origem";
   const id = "address-" + index;
   function locate() {
+    cancelSearch();
     searching.current = false;
     const n = ++seq.current;
     setResults([]);
@@ -134,6 +149,7 @@ export default function Address({
     );
   }
   function edit(value: string) {
+    cancelSearch();
     searching.current = false;
     seq.current++;
     setText(value);
@@ -142,7 +158,14 @@ export default function Address({
     setLoading(false);
     if (point) choose(null);
   }
+  function suggest(value: string) {
+    if (disabled || value.trim().length < 3) return;
+    cancelSearch();
+    searching.current = true;
+    timer.current = window.setTimeout(() => void search(value, true), 450);
+  }
   function dismiss() {
+    cancelSearch();
     if (!searching.current) return;
     searching.current = false;
     seq.current++;
@@ -161,8 +184,11 @@ export default function Address({
       document.getElementById("address-1")?.focus();
     else input.current?.focus();
   }
-  async function search() {
-    input.current?.focus();
+  async function search(query: string, automatic = false) {
+    cancelSearch();
+    const controller = new AbortController();
+    request.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     searching.current = true;
     setActive(0);
     const n = ++seq.current;
@@ -170,7 +196,7 @@ export default function Address({
     setResults([]);
     setMessage("Buscando…");
     try {
-      const res = await findPlaces(text, region);
+      const res = await findPlaces(query, region, controller.signal, automatic);
       if (n !== seq.current) return;
       if (res.status === 429) {
         searching.current = false;
@@ -193,6 +219,8 @@ export default function Address({
       searching.current = false;
       setMessage("Busca indisponível. Tente novamente ou marque no mapa.");
     } finally {
+      window.clearTimeout(timeout);
+      if (request.current === controller) request.current = null;
       if (n === seq.current) setLoading(false);
     }
   }
@@ -210,7 +238,7 @@ export default function Address({
             return;
           }
           if (!loading && !disabled && !point && text.trim().length >= 3)
-            void search();
+            void search(text);
         }}
       >
         <Icon name={index ? "pin" : "origin"} />
@@ -252,30 +280,28 @@ export default function Address({
             maxLength={160}
             placeholder={index ? "Para onde você vai?" : "De onde você sai?"}
             value={text}
-            onChange={(e) => edit(e.target.value)}
+            onChange={(e) => {
+              edit(e.target.value);
+              suggest(e.target.value);
+            }}
+            onFocus={() => {
+              if (!point && !loading && !results.length) suggest(text);
+            }}
             className="min-w-0 cursor-text"
           />
-          {point || results.length ? (
+          {text && (
             <button
               type="button"
               disabled={disabled}
+              onMouseDown={(e) => e.preventDefault()}
               aria-label={"Limpar " + title}
               onClick={() => {
+                input.current?.focus();
                 dismiss();
                 edit("");
-                input.current?.focus();
               }}
             >
               <Icon name="close" />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              className="primary"
-              disabled={disabled || loading || text.trim().length < 3}
-              aria-label={"Buscar " + title}
-            >
-              Buscar
             </button>
           )}
         </div>
