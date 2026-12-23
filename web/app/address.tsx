@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
 
 import { position, type Area } from "./location";
-import Icon from "./icon";
+import Icon from "./planner-icon";
 type Place = { label: string; point: Point };
 async function findPlaces(query: string, region: Area) {
   if (!process.env.NEXT_PUBLIC_PAGES_PATH)

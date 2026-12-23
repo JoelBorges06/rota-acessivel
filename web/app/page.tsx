@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import Regions from "./regions";
 import { brazil, type Area } from "./location";
 import { measure } from "./elevation";
-import Icon from "./icon";
+import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
 import Address from "./address";

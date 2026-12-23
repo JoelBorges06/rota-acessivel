@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { brazil, position, type Area } from "./location";
 import states from "./estados.json";
-import Icon from "./icon";
+import Icon from "./planner-icon";
 type City = [number, string, keyof typeof states, number, number];
 const label = (c: City) => c[1] + ", " + c[2];
 const normalize = (s: string) =>
