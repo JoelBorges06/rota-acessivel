@@ -1,4 +1,4 @@
-type Place = { label: string; point: [number, number] };
+import { formatPlace, type Place } from "../place";
 const cache = new Map<string, { expires: number; places: Place[] }>();
 let nextSearch = 0;
 
@@ -37,6 +37,7 @@ export async function POST(request: Request) {
     url.search = new URLSearchParams({
       q: query,
       format: "jsonv2",
+      addressdetails: "1",
       countrycodes: "br",
       ...(box ? { viewbox: box } : {}),
       limit: "6",
@@ -59,10 +60,18 @@ export async function POST(request: Request) {
         point.every(Number.isFinite) &&
         typeof row.display_name === "string"
       ) {
-        places.push({
-          label: row.display_name,
-          point,
-        });
+        const a = row.address ?? {};
+        places.push(
+          formatPlace(row.display_name, point, {
+            name: row.name,
+            street: a.road,
+            number: a.house_number,
+            district: a.suburb || a.neighbourhood,
+            city: a.city || a.town || a.village || a.municipality,
+            state: a.state,
+            category: row.category,
+          }),
+        );
       }
     }
     if (cache.size >= 100) cache.delete(cache.keys().next().value!);

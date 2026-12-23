@@ -269,8 +269,7 @@
 .place > div button:disabled {
   display: none;
 }
-.place > small,
-.place > .w-full {
+.place > small {
   grid-column: 1/-1;
 }
 .place > small:not(:empty) {
@@ -287,8 +286,7 @@
   color: var(--brand);
   border: 0;
 }
-.places:has(.w-full) .swap,
-.places:has(small:not(:empty)) .swap {
+.places:has(.place > small:not(:empty)) .swap {
   top: 8px;
 }
 .planner .location-button {
@@ -691,10 +689,6 @@
 .place > div button {
   min-width: 40px;
 }
-.planner .place > .w-full {
-  min-height: 48px;
-}
-.planner .place > .w-full:hover,
 .planner dialog .pick:hover {
   background: #f0f8f5;
 }
@@ -923,5 +917,112 @@
   }
   .pick[aria-pressed="true"] {
     border: 2px solid Highlight;
+  }
+}
+.places {
+  grid-template-columns: minmax(0, 1fr);
+}
+.places:has(.suggestions) .swap {
+  top: 52px;
+}
+.planner .suggestions {
+  grid-row: 3;
+  width: calc(100% + 54px);
+  padding: 7px;
+  border: 1px solid #ccdfdc;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 6px 22px #113c4512;
+}
+.suggest-heading {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px 10px;
+  color: #456266;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suggestions [role="listbox"] {
+  max-height: min(270px, 43dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.planner .suggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  border-radius: 12px;
+  padding: 10px;
+  min-height: 65px;
+  background: white;
+  color: #163740;
+  border: 0;
+  line-height: 1.3;
+  white-space: normal;
+}
+.suggestions button + button {
+  margin-top: 2px;
+}
+.suggestions i {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  background: #eef6f5;
+  border-radius: 12px;
+  color: #00695f;
+  flex: none;
+}
+.suggestions svg,
+.place button svg {
+  width: 20px;
+  height: 20px;
+}
+.suggestions button > svg {
+  margin-left: auto;
+  color: #527476;
+  width: 17px;
+  flex: none;
+}
+.suggestions button span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.suggestions strong,
+.suggestions small {
+  display: block;
+}
+.suggestions strong {
+  font-weight: 600;
+  font-size: 16px;
+}
+.planner .suggestions small {
+  color: #506871;
+  font-size: 13px;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.planner .suggestions button[aria-selected="true"] {
+  background: #e5f7f1;
+  color: #005b54;
+}
+.suggestions button[aria-selected="true"] i {
+  background: #006b60;
+  color: white;
+}
+.place input::-webkit-search-cancel-button {
+  display: none;
+}
+@media (max-width: 899px) {
+  .planner:not(.compact):not(:has(.nav-panel)):has(.suggestions) {
+    --sheet: min(620px, 79dvh);
+  }
+  .suggestions strong {
+    font-size: 15px;
   }
 }

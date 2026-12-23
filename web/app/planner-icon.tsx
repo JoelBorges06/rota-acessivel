@@ -1,4 +1,7 @@
 const icons = {
+  landmark: "M3 9h18L12 3 3 9ZM5 12v6m5-6v6m4-6v6m5-6v6M3 21h18",
+  street: "M7 3 3 21M17 3l4 18M12 3v3m0 5v2m0 5v3",
+  suggestion: "m9 6 6 6-6 6",
   walk: "M15 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0M5 13l2-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 3",
   cane: "M6 7a4 4 0 1 1 8 0l-2 14M9 21h6M13 12h5l2 9M18 21h4",
   heart:
