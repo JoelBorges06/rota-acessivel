@@ -1,5 +1,126 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { detours } = require("../src/detours");
+const hillRoute = {
+  path: [
+    [-23.56, -46.66],
+    [-23.55, -46.66],
+  ],
+  m: 1112,
+  terrain: { peak: 12, start: 5, end: 8 },
+};
+test("Um desvio que termina em outra rua não substitui o destino", async () => {
+  const result = await detours(
+    [hillRoute],
+    6,
+    [],
+    [],
+    new AbortController().signal,
+    async (via) => [
+      {
+        ...hillRoute,
+        path: [hillRoute.path[0], via, [-23.55, -46.658]],
+        terrain: { peak: 3 },
+      },
+    ],
+  );
+  assert.equal(result.extra.length, 0);
+});
+test("Sem teto ou com rota dentro do limite não faz buscas extras", async () => {
+  for (const limit of [null, 12]) {
+    let calls = 0;
+    await detours(
+      [hillRoute],
+      limit,
+      [],
+      [],
+      new AbortController().signal,
+      async () => {
+        calls++;
+        return [];
+      },
+    );
+    assert.equal(calls, 0);
+  }
+});
+test("Explora os dois lados e aceita um desvio mais longo, sem relaxar o limite", async () => {
+  const visits = [];
+  const result = await detours(
+    [hillRoute],
+    5,
+    [],
+    [],
+    new AbortController().signal,
+    async (via) => {
+      visits.push(via);
+      return [
+        hillRoute,
+        {
+          ...hillRoute,
+          path: [hillRoute.path[0], via, hillRoute.path[1]],
+          m: 1500,
+          terrain: { peak: visits.length === 1 ? 5.01 : 5 },
+        },
+      ];
+    },
+  );
+  assert.equal(visits.length, 2);
+  assert.ok(visits[0][1] < -46.66 && visits[1][1] > -46.66);
+  assert.equal(result.extra.length, 2);
+  const ranked = rank(result.extra, [], [], 5);
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].route.m, 1500);
+  assert.equal(ranked[0].route.terrain.peak, 5);
+  assert.ok(ranked[0].route.detour);
+});
+test("Limita as tentativas e não libera trajetos sem dados ou repetidos", async () => {
+  let count = 0;
+  const result = await detours(
+    [hillRoute],
+    3,
+    [],
+    [],
+    new AbortController().signal,
+    async (via) => {
+      count++;
+      return [
+        hillRoute,
+        {
+          ...hillRoute,
+          path: [hillRoute.path[0], via, hillRoute.path[1]],
+          terrain: null,
+        },
+      ];
+    },
+  );
+  assert.equal(count, 6);
+  assert.ok(result.partial);
+  assert.equal(rank(result.extra, [], [], 3).length, 0);
+});
+test("Interrompe a busca ao cancelar ou quando o serviço limita chamadas", async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const failed = await detours(
+    [hillRoute],
+    5,
+    [],
+    [],
+    controller.signal,
+    async () => {
+      calls++;
+      throw Object.assign(Error(), { status: 429 });
+    },
+  );
+  assert.equal(calls, 1);
+  assert.ok(failed.partial);
+  await assert.rejects(
+    detours([hillRoute], 5, [], [], controller.signal, async () => {
+      controller.abort();
+      return [];
+    }),
+    { name: "AbortError" },
+  );
+});
 const {
   turnsFromSteps,
   guidancePlan,

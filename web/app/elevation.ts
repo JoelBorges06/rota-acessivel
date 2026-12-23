@@ -54,6 +54,7 @@ async function download(key: string, signal: AbortSignal) {
   }
 }
 
+let salvadorGrid: Int16Array | undefined;
 export async function measure(routes: Route[], cancel: AbortSignal) {
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(18000)]);
   if (
@@ -65,21 +66,25 @@ export async function measure(routes: Route[], cancel: AbortSignal) {
     )
   ) {
     try {
-      const res = await fetch(
-        (process.env.NEXT_PUBLIC_PAGES_PATH || "") + "/salvador-dem.bin",
-        { signal },
-      );
-      if (res.ok) {
-        const grid = new Int16Array(await res.arrayBuffer());
-        if (grid.length === 1621 * 1261)
-          return {
-            local: true,
-            measured: routes.map((r) => ({
-              ...r,
-              terrain: terrain(r.path, grid),
-            })),
-          };
+      if (!salvadorGrid) {
+        const res = await fetch(
+          (process.env.NEXT_PUBLIC_PAGES_PATH || "") + "/salvador-dem.bin",
+          { signal },
+        );
+        if (res.ok) {
+          const grid = new Int16Array(await res.arrayBuffer());
+          if (grid.length === 1621 * 1261) salvadorGrid = grid;
+        }
       }
+      const grid = salvadorGrid;
+      if (grid)
+        return {
+          local: true,
+          measured: routes.map((r) => ({
+            ...r,
+            terrain: terrain(r.path, grid),
+          })),
+        };
     } catch {
       signal.throwIfAborted();
     }

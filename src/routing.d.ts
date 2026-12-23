@@ -42,6 +42,8 @@ export function terrain(
   grid: Int16Array | ((p: Point) => number | null) | null,
 ): Terrain | null;
 export type Route = {
+  detour?: boolean;
+  localTerrain?: boolean;
   turns?: { at: number; instruction: string }[];
   path: Point[];
   m: number;

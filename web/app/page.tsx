@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import Regions from "./regions";
 import { brazil, type Area } from "./location";
 import { measure } from "./elevation";
+import { detours, type SearchResult } from "../../src/detours";
 import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
@@ -11,6 +12,7 @@ import { turnsFromSteps, type Step } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
 import {
+  locate,
   rank,
   type Terrain,
   type Route,
@@ -136,21 +138,38 @@ function local() {
     return [];
   }
 }
+let nextRequest = 0;
 async function walkingRoutes(
   origin: Point,
   destination: Point,
   signal: AbortSignal,
+  via?: Point,
 ): Promise<Route[]> {
-  const coords = [origin, destination]
+  // Space requests to the public pedestrian router, including recalculations.
+  while (nextRequest > Date.now()) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, nextRequest - Date.now()),
+    );
+    signal.throwIfAborted();
+  }
+  signal.throwIfAborted();
+  nextRequest = Date.now() + 1100;
+  const coords = (via ? [origin, via, destination] : [origin, destination])
     .map(([lat, lon]) => lon + "," + lat)
     .join(";");
   const res = await fetch(
     "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" +
       coords +
-      "?overview=full&geometries=geojson&alternatives=true&steps=true",
+      "?overview=full&geometries=geojson&steps=true&" +
+      (via
+        ? "alternatives=false&waypoints=0;2&continue_straight=true"
+        : "alternatives=true"),
     { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) },
   );
+  if (via && !res.ok && res.status !== 400)
+    throw Object.assign(Error("Roteador indisponível"), { status: res.status });
   const data = await res.json();
+  if (via && ["NoRoute", "NoSegment"].includes(data.code)) return [];
   if (!res.ok || !data.routes?.length) throw Error();
   return data.routes.map(
     (r: {
@@ -165,6 +184,22 @@ async function walkingRoutes(
       path: r.geometry.coordinates.map(([x, y]) => [y, x]),
     }),
   );
+}
+function findFlatter(
+  origin: Point,
+  destination: Point,
+  routes: Route[],
+  limit: number,
+  items: Obstacle[],
+  avoid: string[],
+  signal: AbortSignal,
+) {
+  return detours(routes, limit, items, avoid, signal, async (via, cancel) => {
+    const options = await walkingRoutes(origin, destination, cancel, via);
+    if (!options.length) return [];
+    const data = await measure(options, cancel);
+    return data.measured.map((r) => ({ ...r, localTerrain: data.local }));
+  });
 }
 function VersionInfo() {
   const [app, setApp] = useState("");
@@ -258,11 +293,72 @@ export default function Page() {
       });
     return () => controller.abort();
   }, [routes, attempt, settled]);
+  const [search, setSearch] = useState<
+    SearchResult & { routes: Route[]; limit: number }
+  >();
+  const searched =
+    search?.routes === routes && search.limit === maxGrade ? search : undefined;
+  const searching =
+    !!grid &&
+    !searched &&
+    !demo &&
+    !loading &&
+    !invalid &&
+    maxGrade !== null &&
+    !rank(measured, items, avoid, maxGrade).length;
+  const [start, end] = points;
+  useEffect(() => {
+    if (!searching || !start || !end || maxGrade === null) return;
+    const controller = new AbortController();
+    // Avoid launching a search for every digit as the user types.
+    const timer = setTimeout(() => {
+      findFlatter(
+        start,
+        end,
+        measured,
+        maxGrade,
+        items,
+        avoid,
+        controller.signal,
+      )
+        .catch(() => ({ extra: [], partial: true }))
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setSearch({ ...result, routes, limit: maxGrade });
+          select(0);
+        });
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searching, start, end, measured, maxGrade, items, avoid, routes]);
   const ranked = useMemo(
-    () => (invalid || loading ? [] : rank(measured, items, avoid, maxGrade)),
-    [measured, items, avoid, maxGrade, invalid, loading],
+    () =>
+      invalid || loading
+        ? []
+        : rank(
+            searched ? [...measured, ...searched.extra] : measured,
+            items,
+            avoid,
+            maxGrade,
+          ),
+    [measured, items, avoid, maxGrade, invalid, loading, searched],
   );
+  const shortest = Math.min(...routes.map((r) => r.m));
   const current = ranked[selected] || ranked[0];
+  const gaps = current
+    ? points
+        .map((point, i) => {
+          const endpoint = current.route.path.at(i === 0 ? 0 : -1);
+          if (!point || !endpoint) return null;
+          const meters = locate([point, endpoint], point).total;
+          return meters > 25
+            ? `${Math.round(meters)} m ${i === 0 ? "na origem" : "no destino"}`
+            : null;
+        })
+        .filter(Boolean)
+    : [];
   function changeLimit(value: string | null) {
     setLimit(value);
     select(0);
@@ -481,11 +577,31 @@ export default function Page() {
       maxGrade === null
         ? undefined
         : await measure(options, signal).catch(() => undefined);
+    const alternatives =
+      data && maxGrade !== null
+        ? await findFlatter(
+            origin,
+            destination,
+            data.measured,
+            maxGrade,
+            items,
+            avoid,
+            signal,
+          )
+        : undefined;
     if (signal.aborted || n !== seq.current) return;
     const blocked =
       maxGrade !== null &&
-      (!data || !rank(data.measured, items, avoid, maxGrade).length);
+      (!data ||
+        !rank(
+          [...data.measured, ...(alternatives?.extra ?? [])],
+          items,
+          avoid,
+          maxGrade,
+        ).length);
     if (maxGrade !== null) {
+      if (alternatives)
+        setSearch({ ...alternatives, routes: options, limit: maxGrade });
       setAnalysis({ routes: options, data });
       if (blocked) {
         setCollapsed(false);
@@ -779,13 +895,24 @@ export default function Page() {
           <p className="grade-result" role="status">
             {!settled
               ? "Verificando a inclinação antes de liberar a navegação…"
-              : ranked.length
-                ? `Limite de ${percent(maxGrade)} · ${ranked.length} de ${routes.length} opções dentro do limite estimado.`
-                : `Nenhuma rota confirmada até ${percent(maxGrade)}. ` +
-                  (measured.some((r) => !r.terrain)
-                    ? "Há opções sem elevação suficiente para verificar."
-                    : "Todas as opções encontradas ultrapassam o limite.") +
-                  " Tente outra origem ou destino."}
+              : searching
+                ? "Buscando caminhos mais planos por outras ruas, mesmo que sejam mais longos…"
+                : ranked.length
+                  ? `Limite de ${percent(maxGrade)} · ${ranked.length} de ${routes.length + (searched?.extra.length ?? 0)} opções dentro do limite estimado.`
+                  : `Nenhuma rota confirmada até ${percent(maxGrade)}. ` +
+                    (searched?.partial
+                      ? "A busca por desvios ficou incompleta. "
+                      : searched
+                        ? "Não encontramos um desvio compatível entre as alternativas testadas. "
+                        : measured.some((r) => !r.terrain)
+                          ? "Há opções sem elevação suficiente para verificar."
+                          : "Todas as opções encontradas ultrapassam o limite.") +
+                    " Tente outra origem ou destino."}
+            {searched?.partial && !ranked.length && (
+              <button onClick={() => setSearch(undefined)}>
+                Tentar buscar desvios novamente
+              </button>
+            )}
           </p>
         )}
         {hasRoutes && (
@@ -840,6 +967,16 @@ export default function Page() {
               {i === 0 && "Sugerida · "}
               {v.route.min} min · {v.route.m} m
             </strong>
+            {v.route.detour && (
+              <small className="font-semibold text-teal-800">
+                Desvio dentro do limite
+                {v.route.m > shortest
+                  ? " · +" +
+                    (v.route.m - shortest) +
+                    " m em relação à opção inicial mais curta"
+                  : ""}
+              </small>
+            )}
             <small>
               {v.alerts.length} registro(s) · {v.priority.length} prioritário(s)
             </small>
@@ -852,8 +989,18 @@ export default function Page() {
             )}
           </button>
         ))}
+        {gaps.length > 0 && (
+          <p role="status" className="p-3 bg-orange-50 text-orange-900">
+            O percurso traçado não cobre a distância até o ponto marcado (
+            {gaps.join(" e ")}). A inclinação nesse intervalo não foi
+            verificada.
+          </p>
+        )}
         {current?.route.terrain && (
-          <TerrainChart data={current.route.terrain} local={!!grid?.local} />
+          <TerrainChart
+            data={current.route.terrain}
+            local={current.route.localTerrain ?? !!grid?.local}
+          />
         )}
         {!!current?.alerts.length && (
           <p className="p-3 bg-orange-50 text-orange-900">
