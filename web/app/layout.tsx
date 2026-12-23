@@ -5,8 +5,11 @@ const base = process.env.NEXT_PUBLIC_PAGES_PATH || "";
 export const metadata = {
   title: "Rota Acessível | Planejar trajeto",
   icons: {
-    icon: `${base}/rota.svg`,
-    apple: `${base}/apple-touch-icon.png`,
+    icon: [
+      { url: `${base}/rota-32.png`, sizes: "32x32", type: "image/png" },
+      { url: `${base}/rota.svg`, sizes: "any", type: "image/svg+xml" },
+    ],
+    apple: { url: `${base}/apple-touch-icon.png`, sizes: "180x180" },
   },
 };
 export default function Layout({ children }: { children: ReactNode }) {
