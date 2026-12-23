@@ -10,7 +10,9 @@ const colors = {
   unknown: "#52657b",
 };
 import type { Point, Obstacle, Route } from "../../src/routing";
+import { brazil, type Area } from "./location";
 type Props = {
+  region: Area;
   points: (Point | null)[];
   items: Obstacle[];
   alerts: Obstacle[];
@@ -21,8 +23,9 @@ type Props = {
   onPick: (p: Point) => void;
 };
 const ll = ([y, x]: Point): Point => [x, y];
-const salvador = { center: [-38.47, -12.975] as Point, zoom: 12 };
+
 export default function MapView({
+  region,
   points,
   items,
   alerts,
@@ -56,9 +59,17 @@ export default function MapView({
                 '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             },
           },
-          layers: [{ id: "streets", type: "raster", source: "osm" }],
+          layers: [
+            {
+              id: "streets",
+              type: "raster",
+              source: "osm",
+              paint: { "raster-saturation": -0.42, "raster-contrast": -0.05 },
+            },
+          ],
         },
-        ...salvador,
+        center: ll(brazil.center),
+        zoom: 3,
       });
     } catch {
       setError(true);
@@ -142,6 +153,40 @@ export default function MapView({
         : [],
     });
   }, [map, route]);
+
+  useEffect(() => {
+    if (!map) return;
+    const resize = () => {
+      const panel = document
+        .querySelector(".planner aside")
+        ?.getBoundingClientRect();
+      map.setPadding({
+        left:
+          panel && matchMedia("(min-width: 900px)").matches
+            ? Math.round(panel.right)
+            : 0,
+      });
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [map]);
+  useEffect(() => {
+    if (!map || region.bounds || points.some(Boolean) || adding) return;
+    const el = document.createElement("div");
+    el.className = "area-pin";
+    el.title = region.name;
+    const logo = document.createElement("img");
+    logo.src = (process.env.NEXT_PUBLIC_PAGES_PATH || "") + "/rota.svg";
+    logo.alt = "";
+    el.appendChild(logo);
+    const marker = new ml.Marker({ element: el, anchor: "bottom" })
+      .setLngLat(ll(region.center))
+      .addTo(map);
+    return () => {
+      marker.remove();
+    };
+  }, [map, region, points, adding]);
   const path = route?.path;
   useEffect(() => {
     if (!map) return;
@@ -156,8 +201,14 @@ export default function MapView({
       });
     } else {
       const placed = points.filter((p): p is Point => !!p);
-      if (!placed.length) map.jumpTo(salvador);
-      else if (placed.length === 1)
+      if (!placed.length) {
+        if (region.bounds)
+          map.fitBounds([ll(region.bounds[0]), ll(region.bounds[1])], {
+            duration: 0,
+            padding: 32,
+          });
+        else map.jumpTo({ center: ll(region.center), zoom: region.zoom });
+      } else if (placed.length === 1)
         map.easeTo({
           center: ll(placed[0]),
           zoom: Math.max(14, map.getZoom()),
@@ -170,7 +221,7 @@ export default function MapView({
           duration: 350,
         });
     }
-  }, [path, map, points]);
+  }, [path, map, points, region]);
   useEffect(() => {
     if (!map) return;
     const popup = new ml.Popup({

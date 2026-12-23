@@ -280,3 +280,62 @@ test("Alternativas após desvio priorizam barreiras, depois o relevo escolhido",
   assert.equal(rank(options, reports, ["Escada"])[0].route, hill);
   assert.equal(rank(options, reports, [])[0].route, stairs);
 });
+
+test("Amostras nacionais preservam a inclinação nos dois sentidos e rejeitam lacunas", () => {
+  const { samples, terrain, slopeSegments } = require("../src/routing");
+  for (const [lat, lon] of [
+    [-23.56, -46.65],
+    [-15.79, -47.88],
+    [-25.43, -49.27],
+    [-1.45, -48.49],
+    [-8.05, -34.88],
+  ]) {
+    const path = [
+      [lat, lon],
+      [lat + 0.003, lon],
+    ];
+    const { points, step } = samples(path);
+    assert.ok(step <= 30 && points.length > 10);
+    const height = ([y]) => 100 + (y - lat) * 11119.5;
+    for (const direction of [1, -1]) {
+      const line = direction === 1 ? path : [...path].reverse();
+      const profile = terrain(line, height);
+      assert.ok(Math.abs(profile.peak - 10) < 0.01);
+      const parts = slopeSegments({ path: line, terrain: profile });
+      assert.ok(
+        parts.every((s) => s.direction === direction && s.band === "steep"),
+      );
+    }
+    assert.equal(
+      terrain(path, () => null),
+      null,
+    );
+    assert.equal(
+      terrain(path, () => NaN),
+      null,
+    );
+  }
+});
+test("Catálogo de cidades inclui as 27 UFs e coordenadas brasileiras", () => {
+  const cities = require("../web/public/cidades.json"),
+    states = require("../web/app/estados.json");
+  assert.equal(Object.keys(states).length, 27);
+  assert.equal(new Set(cities.map((c) => c[0])).size, cities.length);
+  assert.ok(cities.length >= 5571);
+  assert.deepEqual(
+    new Set(cities.map((c) => c[2])),
+    new Set(Object.keys(states)),
+  );
+  assert.ok(
+    cities.every(
+      ([id, name, uf, lat, lon]) =>
+        id &&
+        name &&
+        states[uf] &&
+        lat >= -34 &&
+        lat <= 6 &&
+        lon >= -74 &&
+        lon <= -28,
+    ),
+  );
+});

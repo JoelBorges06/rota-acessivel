@@ -8,7 +8,19 @@ export async function POST(request: Request) {
     typeof body?.q === "string" ? body.q.trim().replace(/\s+/g, " ") : "";
   if (query.length < 3 || query.length > 160)
     return Response.json([], { status: 400 });
-  const key = query.toLowerCase();
+  const center = body?.center;
+  const box =
+    Array.isArray(center) &&
+    center.length === 2 &&
+    center.every(Number.isFinite)
+      ? [
+          center[1] - 0.35,
+          center[0] + 0.35,
+          center[1] + 0.35,
+          center[0] - 0.35,
+        ].join(",")
+      : "";
+  const key = query.toLowerCase() + "|" + box;
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return Response.json(hit.places);
   // One shared request per second for this single-server pilot.
@@ -26,8 +38,7 @@ export async function POST(request: Request) {
       q: query,
       format: "jsonv2",
       countrycodes: "br",
-      bounded: "1",
-      viewbox: "-38.7,-12.7,-38.25,-13.05",
+      ...(box ? { viewbox: box } : {}),
       limit: "6",
       "accept-language": "pt-BR",
     }).toString();
@@ -49,7 +60,7 @@ export async function POST(request: Request) {
         typeof row.display_name === "string"
       ) {
         places.push({
-          label: row.display_name.replace(/, Bahia, Região Nordeste.*$/, ""),
+          label: row.display_name,
           point,
         });
       }

@@ -1,12 +1,17 @@
 "use client";
 import dynamic from "next/dynamic";
+import Regions from "./regions";
+import { brazil, type Area } from "./location";
+import { measure } from "./elevation";
+import Icon from "./icon";
+import contours from "../../mobile/assets/contours.png";
+import "./planner.css";
 import Address from "./address";
 import { turnsFromSteps, type Step } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
 import {
   rank,
-  terrain,
   type Terrain,
   type Route,
   type Obstacle,
@@ -39,7 +44,7 @@ const pilot = (sample as Route[]).map((r, i) => ({
     instruction: String(instruction),
   })),
 }));
-function TerrainChart({ data }: { data: Terrain }) {
+function TerrainChart({ data, local }: { data: Terrain; local: boolean }) {
   const { levels, start, end, step, peak } = data;
   const low = Math.min(...levels),
     high = Math.max(...levels);
@@ -78,17 +83,28 @@ function TerrainChart({ data }: { data: Terrain }) {
         </p>
       )}
       <small className="mt-2">
-        Copernicus GLO-30 · A grade de 30 m inclui prédios e árvores. A
-        inclinação da calçada pode ser diferente.
+        {local ? "Copernicus GLO-30" : "Mapzen · Terrarium"} · O relevo estimado
+        pode incluir prédios e árvores. A inclinação da calçada pode ser
+        diferente.
       </small>
-      <details>
-        <summary className="cursor-pointer py-2">Fonte da elevação</summary>
+      {local ? (
+        <details>
+          <summary className="cursor-pointer py-2">Fonte da elevação</summary>
+          <small>
+            produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and ©
+            Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by
+            the European Union and ESA; all rights reserved.
+          </small>
+        </details>
+      ) : (
         <small>
-          produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and ©
-          Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by
-          the European Union and ESA; all rights reserved.
+          Dados de elevação ©{" "}
+          <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">
+            Mapzen e colaboradores
+          </a>{" "}
+          · AWS Open Data
         </small>
-      </details>
+      )}
     </section>
   );
 }
@@ -170,8 +186,13 @@ function VersionInfo() {
 }
 
 export default function Page() {
+  const [region, setRegion] = useState<Area>(brazil);
+  const [prefs, setPrefs] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const report = useRef<HTMLButtonElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   const [session, newSession] = useState(0);
-  const [fieldKeys, setFieldKeys] = useState([0, 0]);
+  const [fieldKeys, setFieldKeys] = useState([0, 1]);
   const [points, setPoints] = useState<(Point | null)[]>([null, null]),
     [routes, setRoutes] = useState<Route[]>([]),
     [selected, select] = useState(0);
@@ -201,35 +222,31 @@ export default function Page() {
   const [notice, setNotice] = useState("");
   const seq = useRef(0);
   const items = demo ? trial : reports;
-  const [grid, setGrid] = useState<Int16Array | null>(null);
-  const [demError, setDemError] = useState(false);
+  const [analysis, setAnalysis] = useState<{
+    routes: Route[];
+    data?: Awaited<ReturnType<typeof measure>>;
+  }>();
   const [attempt, setAttempt] = useState(0);
   const hasRoutes = routes.length > 0;
+  const settled = analysis?.routes === routes;
+  const grid = settled ? analysis.data : undefined;
+  const demError = settled && !grid;
+  const measured = grid?.measured ?? routes;
   useEffect(() => {
-    if (!hasRoutes || grid) return;
-    let live = true;
-    setDemError(false);
-    fetch(pages + "/salvador-dem.bin", { signal: AbortSignal.timeout(15000) })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const values = new Int16Array(await r.arrayBuffer());
-        if (values.length !== 1621 * 1261) throw Error();
-        if (live) {
-          setGrid(values);
+    if (!routes.length) return;
+    const controller = new AbortController();
+    measure(routes, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setAnalysis({ routes, data });
           select(0);
         }
       })
       .catch(() => {
-        if (live) setDemError(true);
+        if (!controller.signal.aborted) setAnalysis({ routes });
       });
-    return () => {
-      live = false;
-    };
-  }, [hasRoutes, grid, attempt]);
-  const measured = useMemo(
-    () => routes.map((r) => ({ ...r, terrain: terrain(r.path, grid) })),
-    [routes, grid],
-  );
+    return () => controller.abort();
+  }, [routes, attempt]);
   const ranked = useMemo(
     () => rank(measured, items, avoid),
     [measured, items, avoid],
@@ -376,6 +393,9 @@ export default function Page() {
     };
   }, [token]);
   function reset(example: boolean) {
+    setCollapsed(false);
+    setPrefs(false);
+    document.querySelector(".planner aside")?.scrollTo(0, 0);
     newSession((s) => s + 1);
     seq.current++;
     setBusy(false);
@@ -384,7 +404,7 @@ export default function Page() {
     setTrial([]);
     setDemo(example);
     select(0);
-    setFieldKeys((keys) => keys.map((k) => k + 1));
+    setFieldKeys((keys) => keys.map((k) => k + 2));
     setPoints(
       example ? [pilot[0].path[0], pilot[0].path.at(-1)!] : [null, null],
     );
@@ -411,11 +431,16 @@ export default function Page() {
   function pick(p: Point) {
     if (adding) {
       setDraft(p);
+      setCollapsed(false);
+      requestAnimationFrame(() =>
+        report.current?.scrollIntoView({ block: "center" }),
+      );
       return;
     }
+    setCollapsed(false);
     const index = points.indexOf(null);
     if (index < 0 || busy) return;
-    setFieldKeys((keys) => keys.map((k, i) => (i === index ? k + 1 : k)));
+    setFieldKeys((keys) => keys.map((k, i) => (i === index ? k + 2 : k)));
     choose(index, p);
   }
   async function reroute(origin: Point, signal: AbortSignal) {
@@ -424,7 +449,7 @@ export default function Page() {
     const options = await walkingRoutes(origin, destination, signal);
     if (signal.aborted || n !== seq.current) return;
     setPoints([origin, destination]);
-    setFieldKeys((keys) => [keys[0] + 1, keys[1]]);
+    setFieldKeys((keys) => [keys[0] + 2, keys[1]]);
     setRoutes(options);
     select(0);
     say(
@@ -446,6 +471,9 @@ export default function Page() {
       setRoutes(options);
       select(0);
       say("Opções a pé calculadas. Confira as barreiras.");
+      requestAnimationFrame(() =>
+        results.current?.scrollIntoView({ block: "start" }),
+      );
     } catch {
       if (n === seq.current)
         say("Não foi possível calcular. Confira a conexão e os pontos.");
@@ -488,57 +516,103 @@ export default function Page() {
     }
   }
   return (
-    <main className="grid md:grid-cols-[390px_1fr] md:h-dvh">
-      <aside className="order-2 md:order-first overflow-auto bg-white p-5 shadow-lg">
-        <header className="-mx-5 -mt-5 flex flex-wrap justify-between items-center gap-2 bg-[#00645c] p-5 text-white">
-          <h1 className="flex items-center gap-2 font-bold text-2xl tracking-tight">
-            <img src={`${pages}/rota.svg`} width={42} height={42} alt="" />
-            <span>
-              Rota<span className="text-[#dcff08]">Acessível</span>
-            </span>
-          </h1>
-          <span className="rounded-full bg-white/10 ring-1 ring-inset ring-white/30 text-xs px-3 py-2">
-            {demo ? "Demonstração" : token ? "Minha conta" : "Local"}
+    <main className={"planner" + (collapsed ? " compact" : "")}>
+      <header style={{ backgroundImage: "url(" + contours.src + ")" }}>
+        <h1>
+          <img src={pages + "/rota.svg"} width={52} height={52} alt="" />
+          <span>
+            Rota<span>Acessível</span>
           </span>
-        </header>
-        <h2 className="font-semibold text-xl mt-5">Planeje seu caminho</h2>
+        </h1>
+        <Regions
+          region={region}
+          hasTrip={points.some(Boolean) || adding}
+          disabled={busy}
+          onChange={(next) => {
+            reset(false);
+            setRegion(next);
+          }}
+        />
+      </header>
+      <aside aria-label="Planejamento de rota">
+        <button
+          className="grip"
+          aria-label={collapsed ? "Expandir painel" : "Recolher painel"}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <i />
+        </button>
+        <div className="between">
+          <h2>{demo ? "Demonstração" : "Planeje seu caminho"}</h2>
+          {!demo && (
+            <button className="clear" onClick={() => reset(false)}>
+              Limpar
+            </button>
+          )}
+        </div>
         {!demo && (
-          <section aria-label="Endereços em Salvador">
+          <section className="places" aria-label="Endereços no Brasil">
             {points.map((p, i) => (
               <Address
-                key={i + "-" + fieldKeys[i]}
+                key={fieldKeys[i]}
+                region={region}
                 index={i}
                 point={p}
                 disabled={busy || adding}
                 choose={(value) => choose(i, value)}
               />
             ))}
-            <small className="mt-2">
-              Busca em Salvador e região via {pages ? "Photon" : "Nominatim"} ·{" "}
-              <a
-                className="underline"
-                href="https://www.openstreetmap.org/copyright"
-                target="_blank"
-                rel="noreferrer"
-              >
-                © OpenStreetMap
-              </a>
-            </small>
-            <div className="flex gap-2 my-3">
-              <button
-                className="primary flex-1"
-                disabled={busy || adding || points.includes(null)}
-                onClick={calculate}
-              >
-                Calcular rota
-              </button>
-              <button disabled={busy} onClick={() => reset(false)}>
-                Limpar
-              </button>
-            </div>
+            <button
+              className="swap"
+              aria-label="Inverter origem e destino"
+              disabled={busy}
+              onClick={() => {
+                newSession((s) => s + 1);
+                setRoutes([]);
+                select(0);
+                setPoints([points[1], points[0]]);
+                setFieldKeys([fieldKeys[1], fieldKeys[0]]);
+                say("Origem e destino invertidos.");
+              }}
+            >
+              <Icon name="swap" />
+            </button>
           </section>
         )}
-        <fieldset disabled={loading || saving} className="my-3">
+        <button
+          className="prefs"
+          aria-expanded={prefs}
+          onClick={() => setPrefs(!prefs)}
+        >
+          <Icon name="settings" />
+          <span>
+            {profile}
+            <small>
+              {avoid.length
+                ? "Evitar: " +
+                  [
+                    "Escada",
+                    "Piso irregular",
+                    "Ladeira",
+                    ...types.filter(
+                      (t) =>
+                        !["Escada", "Piso irregular", "Ladeira"].includes(t),
+                    ),
+                  ]
+                    .filter((t) => avoid.includes(t))
+                    .slice(0, 2)
+                    .join(", ") +
+                  (avoid.length > 2 ? " +" + (avoid.length - 2) : "")
+                : "Personalizar trajeto"}
+            </small>
+          </span>
+          <Icon name="down" />
+        </button>
+        <fieldset
+          className={"profile" + (prefs ? " expanded" : "")}
+          disabled={loading || saving}
+        >
           <label htmlFor="profile">Como você se desloca?</label>
           <select
             id="profile"
@@ -558,7 +632,7 @@ export default function Page() {
             <legend>O que você quer evitar?</legend>
             {toggle(
               "Ladeira",
-              "Ladeiras · preferir trechos planos",
+              "Ladeiras",
               "M3 19h18V7L3 19ZM4 11l9-6M8 4l5 1-1 5",
             )}
             {toggle("Escada", "Escadas", "M2 20h5v-5h5v-5h5V5h5")}
@@ -586,12 +660,94 @@ export default function Page() {
                 )
                 .map((t) => toggle(t))}
             </details>
-            <p className="text-sm">
-              Obras e bloqueios sempre contam. Em Salvador, o relevo estimado
-              ajuda a escolher entre rotas com o mesmo número de barreiras
-              prioritárias.
-            </p>
           </fieldset>
+        </fieldset>
+        {!demo && (
+          <button
+            className="go"
+            disabled={busy || points.includes(null)}
+            onClick={calculate}
+          >
+            <Icon name="route" />
+            {busy ? "Aguarde…" : "Calcular rota"}
+          </button>
+        )}
+        <div ref={results} role="status" className="text-sm py-3">
+          {msg}
+        </div>
+        {hasRoutes && (
+          <small>
+            Obras e bloqueios sempre contam. A elevação ajuda a comparar rotas
+            com o mesmo número de barreiras prioritárias.
+          </small>
+        )}
+        {ranked.length > 0 && (
+          <p role="status" className="text-sm mb-2 font-medium">
+            {ranked[0].priority.length
+              ? "Todas as opções têm barreiras prioritárias registradas. Confira os alertas."
+              : "Primeira opção sem barreiras prioritárias registradas. Pode haver obstáculos sem relato."}
+          </p>
+        )}
+        {hasRoutes && (
+          <div role="status" className="text-sm mb-2">
+            {demError ? (
+              <>
+                Elevação indisponível.{" "}
+                <button
+                  onClick={() => {
+                    setAnalysis(undefined);
+                    setAttempt(attempt + 1);
+                  }}
+                >
+                  Tentar de novo
+                </button>
+              </>
+            ) : !grid ? (
+              "Calculando elevação…"
+            ) : measured.some((r) => !r.terrain) ? (
+              "Cobertura incompleta ou trajeto fora do intervalo de 90 m a 100 km. A ordem considera apenas relatos e distância."
+            ) : ranked.length === 1 ? (
+              "Só há um trajeto disponível. Não foi possível comparar alternativas."
+            ) : avoid.includes("Ladeira") ? (
+              "Preferência por trajetos mais planos aplicada."
+            ) : null}
+          </div>
+        )}
+        {ranked.map((v, i) => (
+          <button
+            key={i}
+            className="card"
+            aria-pressed={v === current}
+            onClick={() => {
+              if (v !== current) newSession((s) => s + 1);
+              select(i);
+            }}
+          >
+            <strong>
+              {i === 0 && "Sugerida · "}
+              {v.route.min} min · {v.route.m} m
+            </strong>
+            <small>
+              {v.alerts.length} registro(s) · {v.priority.length} prioritário(s)
+            </small>
+            {v.route.terrain && (
+              <small>
+                ↑ {Math.round(v.route.terrain.up)} m · ↓{" "}
+                {Math.round(v.route.terrain.down)} m · Inclinação máx. ≈{" "}
+                {Math.round(v.route.terrain.peak)}%
+              </small>
+            )}
+          </button>
+        ))}
+        {current?.route.terrain && (
+          <TerrainChart data={current.route.terrain} local={!!grid?.local} />
+        )}
+        {!!current?.alerts.length && (
+          <p className="p-3 bg-orange-50 text-orange-900">
+            {current.alerts.map((o) => o.type).join(", ")}
+          </p>
+        )}
+        <fieldset disabled={loading || saving}>
           {(account || !auth) && !demo && !loadFailed && (
             <button
               type="button"
@@ -650,70 +806,7 @@ export default function Page() {
             Testar exemplo em Salvador →
           </button>
         )}
-        <p role="status" className="text-sm py-3">
-          {msg}
-        </p>
-        {ranked.length > 0 && (
-          <p role="status" className="text-sm mb-2 font-medium">
-            {ranked[0].priority.length
-              ? "Todas as opções têm barreiras prioritárias registradas. Confira os alertas."
-              : "Primeira opção sem barreiras prioritárias registradas. Pode haver obstáculos sem relato."}
-          </p>
-        )}
-        {hasRoutes && (
-          <div role="status" className="text-sm mb-2">
-            {demError ? (
-              <>
-                Elevação indisponível.{" "}
-                <button onClick={() => setAttempt(attempt + 1)}>
-                  Tentar de novo
-                </button>
-              </>
-            ) : !grid ? (
-              "Calculando elevação…"
-            ) : measured.some((r) => !r.terrain) ? (
-              "Cobertura incompleta ou trajeto curto demais. A ordem considera apenas relatos e distância."
-            ) : ranked.length === 1 ? (
-              "Só há um trajeto disponível. Não foi possível comparar alternativas."
-            ) : avoid.includes("Ladeira") ? (
-              "Preferência por trajetos mais planos aplicada."
-            ) : null}
-          </div>
-        )}
-        {ranked.map((v, i) => (
-          <button
-            key={i}
-            className="card"
-            aria-pressed={v === current}
-            onClick={() => {
-              if (v !== current) newSession((s) => s + 1);
-              select(i);
-            }}
-          >
-            <strong>
-              {i === 0 && "Sugerida · "}
-              {v.route.min} min · {v.route.m} m
-            </strong>
-            <small>
-              {v.alerts.length} registro(s) · {v.priority.length} prioritário(s)
-            </small>
-            {v.route.terrain && (
-              <small>
-                ↑ {Math.round(v.route.terrain.up)} m · ↓{" "}
-                {Math.round(v.route.terrain.down)} m · Inclinação máx. ≈{" "}
-                {Math.round(v.route.terrain.peak)}%
-              </small>
-            )}
-          </button>
-        ))}
-        {current?.route.terrain && (
-          <TerrainChart data={current.route.terrain} />
-        )}
-        {!!current?.alerts.length && (
-          <p className="p-3 bg-orange-50 text-orange-900">
-            {current.alerts.map((o) => o.type).join(", ")}
-          </p>
-        )}
+
         {demo &&
           ["Escada", "Ladeira"].map((barrier) => (
             <button
@@ -730,10 +823,12 @@ export default function Page() {
             </button>
           ))}
         <button
+          ref={report}
           className="w-full"
           disabled={busy}
           onClick={() => {
             setAdding(!adding);
+            setCollapsed(false);
             setDraft(undefined);
             say(
               adding
@@ -782,6 +877,10 @@ export default function Page() {
           </div>
         ))}
         <small className="mt-4">
+          A estimativa de inclinação usa blocos de relevo solicitados à AWS
+          conforme a região da rota. Busca por {pages ? "Photon" : "Nominatim"}{" "}
+          · ©{" "}
+          <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
           Rotas a pé. Só analisamos os registros disponíveis a até 25 m. Um
           trecho sem relatos pode ter barreiras. Coordenadas da rota são
           enviadas ao OSRM. Durante a navegação, desvios confirmados enviam a
@@ -906,6 +1005,7 @@ export default function Page() {
         <VersionInfo />
       </aside>
       <MapView
+        region={region}
         points={points}
         items={draft ? [...items, { type, p: draft }] : items}
         alerts={current?.alerts ?? []}
@@ -915,6 +1015,22 @@ export default function Page() {
         adding={adding}
         onPick={pick}
       />
+      {!hasRoutes && !demo && (
+        <button
+          className="report"
+          disabled={busy}
+          onClick={() => {
+            report.current?.click();
+            if (!adding)
+              requestAnimationFrame(() =>
+                report.current?.scrollIntoView({ block: "center" }),
+              );
+          }}
+        >
+          <Icon name="alert" />
+          {adding ? "Cancelar" : "Registrar obstáculo"}
+        </button>
+      )}
     </main>
   );
 }

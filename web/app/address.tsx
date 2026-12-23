@@ -1,17 +1,28 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
 
+import { position, type Area } from "./location";
+import Icon from "./icon";
 type Place = { label: string; point: Point };
-async function findPlaces(query: string) {
+async function findPlaces(query: string, region: Area) {
   if (!process.env.NEXT_PUBLIC_PAGES_PATH)
     return fetch("/enderecos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ q: query }),
+      body: JSON.stringify({
+        q: query,
+        center:
+          region.zoom > 4
+            ? region.center.map((v) => Number(v.toFixed(2)))
+            : null,
+      }),
     });
   const params = new URLSearchParams({
     q: query.trim(),
-    bbox: "-38.7,-13.05,-38.25,-12.7",
+    bbox: "-74,-34,-28,6",
+    ...(region.zoom > 4
+      ? { lat: region.center[0].toFixed(2), lon: region.center[1].toFixed(2) }
+      : {}),
     limit: "6",
   });
   const res = await fetch("https://photon.komoot.io/api/?" + params, {
@@ -21,10 +32,13 @@ async function findPlaces(query: string) {
   const { features } = await res.json();
   const places: Place[] = [];
   for (const { properties: p, geometry } of features) {
+    if (p.countrycode?.toUpperCase() !== "BR") continue;
     const [lon, lat] = geometry.coordinates;
     const label = [
       ...new Set(
-        [p.name, p.street, p.housenumber, p.district, p.city].filter(Boolean),
+        [p.name, p.street, p.housenumber, p.district, p.city, p.state].filter(
+          Boolean,
+        ),
       ),
     ].join(", ");
     if (label && Number.isFinite(lat) && Number.isFinite(lon))
@@ -33,11 +47,13 @@ async function findPlaces(query: string) {
   return Response.json(places);
 }
 export default function Address({
+  region,
   index,
   point,
   disabled,
   choose,
 }: {
+  region: Area;
   index: number;
   point: Point | null;
   disabled: boolean;
@@ -55,20 +71,19 @@ export default function Address({
     latestChoose.current = choose;
   }, [choose]);
   useLayoutEffect(() => {
-    if (disabled) {
-      setLoading(false);
-      setMessage("");
-    }
+    setLoading(false);
+    setMessage("");
+    setResults([]);
     return () => {
       seq.current++;
     };
-  }, [disabled]);
+  }, [disabled, index]);
   const title = index ? "Destino" : "Origem";
   const id = "address-" + index;
   function locate() {
     const n = ++seq.current;
     setResults([]);
-    if (!window.isSecureContext || !navigator.geolocation) {
+    if (!window.isSecureContext) {
       setMessage(
         "Localização indisponível. Use HTTPS ou localhost, ou digite a origem.",
       );
@@ -87,26 +102,21 @@ export default function Address({
             : "Não foi possível localizar você. Confira o GPS ou digite a origem.",
       );
     }
-    try {
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-          if (n !== seq.current) return;
-          const { latitude, longitude, accuracy } = coords;
-          setText("Minha localização");
-          setLoading(false);
-          setMessage(
-            "Precisão estimada de " +
-              Math.ceil(accuracy) +
-              " m. Confira o ponto A no mapa.",
-          );
-          latestChoose.current([latitude, longitude]);
-        },
-        (error) => fail(error.code),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-      );
-    } catch {
-      fail(2);
-    }
+    position().then(
+      (coords) => {
+        if (n !== seq.current) return;
+        const { latitude, longitude, accuracy } = coords;
+        setText("Minha localização");
+        setLoading(false);
+        setMessage(
+          "Precisão estimada de " +
+            Math.ceil(accuracy) +
+            " m. Confira o ponto A no mapa.",
+        );
+        latestChoose.current([latitude, longitude]);
+      },
+      (error) => fail(error?.code),
+    );
   }
   function edit(value: string) {
     seq.current++;
@@ -122,7 +132,7 @@ export default function Address({
     setResults([]);
     setMessage("Buscando…");
     try {
-      const res = await findPlaces(text);
+      const res = await findPlaces(text, region);
       if (res.status === 429) {
         if (n === seq.current)
           setMessage("Aguarde alguns segundos e tente novamente.");
@@ -135,7 +145,7 @@ export default function Address({
       setMessage(
         list.length
           ? "Selecione um endereço."
-          : "Nenhum resultado na região de Salvador. Tente incluir o bairro.",
+          : "Nenhum resultado no Brasil. Inclua o bairro e a cidade.",
       );
     } catch {
       if (n === seq.current)
@@ -146,14 +156,16 @@ export default function Address({
   }
   return (
     <form
+      className={"place place-" + index}
       onSubmit={(e) => {
         e.preventDefault();
         if (!loading && !disabled && !point && text.trim().length >= 3)
           void search();
       }}
     >
+      <Icon name={index ? "pin" : "origin"} />
       <label htmlFor={id}>
-        {index ? "B" : "A"} · {title}
+        {title}
         {point ? " ✓" : ""}
       </label>
       <div className="flex gap-2">
@@ -163,7 +175,7 @@ export default function Address({
           autoComplete="off"
           disabled={disabled}
           maxLength={160}
-          placeholder={index ? "Rua, número ou lugar" : "Ex.: Farol da Barra"}
+          placeholder={index ? "Para onde você vai?" : "De onde você sai?"}
           value={text}
           onChange={(e) => edit(e.target.value)}
           className="min-w-0 cursor-text"

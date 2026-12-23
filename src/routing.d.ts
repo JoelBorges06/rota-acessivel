@@ -34,7 +34,13 @@ export type Terrain = {
   end: number;
   step: number;
 };
-export function terrain(path: Point[], grid: Int16Array | null): Terrain | null;
+export function samples(
+  path: Point[],
+): { points: Point[]; step: number } | null;
+export function terrain(
+  path: Point[],
+  grid: Int16Array | ((p: Point) => number | null) | null,
+): Terrain | null;
 export type Route = {
   turns?: { at: number; instruction: string }[];
   path: Point[];

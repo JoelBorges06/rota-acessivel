@@ -4,13 +4,14 @@ import { Text, View } from "react-native";
 import { Opening, readTarget } from "./Opening";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import * as Location from "expo-location";
 import * as Updates from "expo-updates";
 const url = process.env.EXPO_PUBLIC_WEB_URL;
 const origin = url?.startsWith("https://") ? new URL(url).origin : null;
 const version = Updates.isEnabled
   ? `Android ${Updates.runtimeVersion?.split("-")[0]} · ${Updates.isEmbeddedLaunch ? "versão do APK" : "atualização " + Updates.updateId?.slice(0, 8)}`
   : null;
-const bridge = `window.rotaNative=true;window.rotaVersion=${JSON.stringify(version)};window.dispatchEvent(new Event("rota-version"));
+const bridge = `window.rotaNative=true;window.rotaGps=true;window.rotaVersion=${JSON.stringify(version)};window.dispatchEvent(new Event("rota-version"));
 if(!window.rotaOpening){
   window.rotaOpening=true;
   const ready=()=>requestAnimationFrame(()=>{
@@ -64,6 +65,28 @@ export default function App() {
               injectedJavaScript={bridge}
               onMessage={({ nativeEvent }) => {
                 if (!nativeEvent.url.startsWith(origin + "/")) return;
+                if (/^location:[a-f0-9-]{36}$/.test(nativeEvent.data)) {
+                  const id = nativeEvent.data.slice(9);
+                  const respond = (coords?: Location.LocationObjectCoords) =>
+                    web.current?.injectJavaScript(
+                      "if(location.href.startsWith(" +
+                        JSON.stringify(url) +
+                        "))window.dispatchEvent(new CustomEvent('rota-location',{detail:" +
+                        JSON.stringify({ id, coords }) +
+                        "}));true;",
+                    );
+                  if (!nativeEvent.url.startsWith(url)) return;
+                  void Location.requestForegroundPermissionsAsync()
+                    .then(async (permission) => {
+                      if (!permission.granted) return respond();
+                      const fix = await Location.getCurrentPositionAsync({
+                        accuracy: Location.Accuracy.High,
+                      });
+                      respond(fix.coords);
+                    })
+                    .catch(() => respond());
+                  return;
+                }
                 const prefix = "rota-loaded:";
                 if (nativeEvent.data.startsWith(prefix)) {
                   setTarget(readTarget(nativeEvent.data.slice(prefix.length)));

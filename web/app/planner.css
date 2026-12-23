@@ -1,0 +1,592 @@
+.planner {
+  --bar: 78px;
+  --side: min(429px, 39vw);
+  --sheet: 0px;
+  --gap: 26px;
+  --brand: #00645c;
+  --lime: #dcff08;
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  color: #0e3337;
+  background: #daebe8;
+}
+.planner header,
+.planner h1,
+.planner h2,
+.between,
+.planner header button,
+.prefs,
+.go,
+.report,
+.swap,
+.matches {
+  display: flex;
+  align-items: center;
+}
+.planner svg {
+  flex-shrink: 0;
+}
+.planner header {
+  height: var(--bar);
+  background: #00645c center 6%/640px 900px;
+  color: white;
+  padding: 0 30px 0 21px;
+  gap: 20px;
+}
+.planner h1 {
+  font-size: 27px;
+  letter-spacing: -1px;
+  font-weight: 700;
+  gap: 8px;
+  margin-right: auto;
+}
+.planner h1 span span {
+  color: var(--lime);
+}
+.planner header button {
+  background: transparent;
+  border: 0;
+  gap: 8px;
+  font-size: 15px;
+  padding: 6px 9px;
+}
+.planner header button:hover {
+  background: #ffffff20;
+}
+.planner header button:focus-visible {
+  outline-color: var(--lime);
+}
+.planner header .region {
+  min-width: 0;
+}
+.region span,
+.prefs small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.planner header .help {
+  border: 1px solid #ffffff66;
+  border-radius: 28px;
+  padding-inline: 16px;
+}
+.planner dialog {
+  margin: auto;
+  width: min(420px, 94vw);
+  padding: 22px;
+  border: 0;
+  border-radius: 22px;
+  max-height: 90dvh;
+  color: #143c3b;
+}
+.planner dialog::backdrop {
+  background: #052e32a6;
+}
+.planner dialog button {
+  color: #005f56;
+  background: white;
+  border: 1px solid #c7dbd7;
+  padding: 10px 14px;
+  justify-content: center;
+}
+.planner dialog p {
+  margin: 10px 0;
+  font-size: 15px;
+}
+.planner dialog h2 {
+  font-size: 21px;
+}
+.planner dialog small {
+  margin-top: 8px;
+}
+.planner dialog h3 {
+  margin-top: 16px;
+  font-weight: 600;
+}
+.planner a {
+  text-decoration: underline;
+}
+.matches {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.planner .mapbox {
+  position: absolute;
+  inset: var(--bar) 0 var(--sheet);
+  height: auto;
+  min-height: 0;
+  z-index: 0;
+}
+.planner .nav-panel {
+  left: calc(var(--side) + var(--gap) + 14px);
+  max-width: calc(100% - var(--side) - var(--gap) - 76px);
+}
+.planner .slope-key {
+  left: calc(50% + var(--side) / 2);
+  gap: 12px;
+  font-size: 13px;
+}
+.planner .maplibregl-ctrl-group {
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 12px #083c4226;
+}
+.planner .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+.planner .maplibregl-ctrl-top-right {
+  right: 12px;
+  top: 12px;
+}
+.area-pin {
+  width: 54px;
+  height: 54px;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.area-pin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #00645c;
+  border: 3px solid white;
+  box-shadow: 0 4px 14px #0c403755;
+  border-radius: 50% 50% 50% 5px;
+  rotate: -45deg;
+}
+.area-pin img {
+  width: 42px;
+  position: relative;
+  border-radius: 50%;
+}
+.planner aside,
+.report {
+  position: absolute;
+  background: white;
+  border-radius: 24px;
+  box-shadow:
+    0 8px 38px #083c4221,
+    0 1px 5px #183c4320;
+  z-index: 1;
+}
+.planner aside {
+  width: var(--side);
+  top: calc(var(--bar) + var(--gap));
+  left: var(--gap);
+  max-height: calc(100% - var(--bar) - 2 * var(--gap));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 19px 25px 24px;
+  scrollbar-width: thin;
+}
+.report {
+  right: 28px;
+  bottom: calc(var(--sheet) + 40px);
+  height: 50px;
+  padding: 0 18px;
+  font-size: 15px;
+  border: none;
+  border-radius: 15px;
+  color: var(--brand);
+  gap: 9px;
+}
+.between {
+  justify-content: space-between;
+  gap: 6px;
+}
+.planner h2 {
+  font-size: clamp(20px, 2vw, 27px);
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+  font-weight: 700;
+}
+.clear {
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 14px;
+  border: none;
+  padding: 0 4px;
+}
+.places {
+  border: 1px solid #cadbd9;
+  border-radius: 17px;
+  margin: 14px 0 69px;
+  position: relative;
+  padding: 0 13px;
+}
+.place {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+  padding: 9px 0;
+  min-height: 64px;
+}
+.place-0 {
+  border-bottom: 1px solid #dde7e6;
+}
+.place > svg {
+  grid-row: 1/3;
+  color: var(--brand);
+}
+.place label {
+  font-size: 13px;
+  color: #144344;
+  margin: 0;
+}
+.place > div {
+  padding-right: 43px;
+  align-items: center;
+  gap: 2px;
+}
+.place input {
+  padding: 0;
+  height: 28px;
+  min-height: 0;
+  border: none;
+  border-radius: 3px;
+  font-size: 16px;
+  color: #123a3a;
+}
+.place input::placeholder {
+  color: #536c72;
+}
+.place > div button {
+  border: 0;
+  background: transparent;
+  color: #00645c;
+  font-size: 14px;
+  padding: 0 3px;
+  min-height: 30px;
+}
+.place > div button:disabled {
+  display: none;
+}
+.place > small,
+.place > .w-full {
+  grid-column: 1/-1;
+}
+.place > small:not(:empty) {
+  padding-top: 5px;
+}
+.swap {
+  position: absolute;
+  right: 9px;
+  top: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  background: #ebf7f3;
+  color: var(--brand);
+  border: 0;
+}
+.places:has(.w-full) .swap,
+.places:has(small:not(:empty)) .swap {
+  top: 8px;
+}
+.planner .location-button {
+  background: #e9f7f2;
+  color: var(--brand);
+  border: 0;
+  height: 44px;
+  font-size: 15px;
+}
+.places .location-button {
+  position: absolute;
+  left: 0;
+  bottom: -55px;
+}
+.planner .profile > label,
+.planner .route-options legend {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.planner .profile select {
+  height: 52px;
+  font-weight: 600;
+}
+.planner .route-options {
+  margin-top: 17px;
+}
+.planner .route-choice {
+  background: none;
+  color: #153837;
+  border: 0;
+  margin: 0;
+  padding: 4px 0;
+  min-height: 44px;
+}
+.planner .route-choice svg {
+  color: #00645c;
+}
+.planner .route-choice input {
+  appearance: none;
+  border: 0;
+  background: #657e81;
+  border-radius: 18px;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+}
+.planner .route-choice input:before {
+  content: "";
+  display: block;
+  background: white;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.planner .route-choice input:checked {
+  background: #00645c;
+}
+.planner .route-choice input:checked:before {
+  margin-left: auto;
+}
+@media (forced-colors: active) {
+  .planner .route-choice input {
+    appearance: auto;
+  }
+}
+.planner .go {
+  width: 100%;
+  background: var(--lime);
+  color: #073d37;
+  border: 0;
+  opacity: 1;
+  min-height: 54px;
+  font-size: 17px;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 16px;
+  margin: 12px 0 0;
+}
+.planner .go:hover {
+  background: #c7ed00;
+}
+.planner .go:disabled {
+  cursor: not-allowed;
+  background: #e3f789;
+  color: #304b38;
+}
+.grip,
+.prefs {
+  display: none;
+}
+@media (max-width: 899px) {
+  .planner {
+    --bar: 66px;
+    --sheet: min(451px, 55dvh);
+    --side: 0px;
+    --gap: 0px;
+  }
+  .planner.compact {
+    --sheet: 46px;
+  }
+  .planner header {
+    padding: 0 9px;
+    gap: 3px;
+  }
+  .planner h1 img {
+    width: 42px;
+  }
+  .planner h1 {
+    gap: 4px;
+    font-size: 21px;
+  }
+  .planner header .region {
+    padding: 4px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .planner header .region svg {
+    width: 17px;
+  }
+  .planner header .help {
+    border: 0;
+    padding: 8px;
+  }
+  .help span,
+  .planner .profile:not(.expanded) {
+    display: none;
+  }
+  .planner aside {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: var(--sheet);
+    max-height: none;
+    border-radius: 24px 24px 0 0;
+    padding: 0 20px 22px;
+  }
+  .grip {
+    display: block;
+    position: sticky;
+    top: 0;
+    margin: 0 auto;
+    width: 100%;
+    height: 25px;
+    min-height: 25px;
+    padding: 0;
+    border: 0;
+    z-index: 2;
+  }
+  .grip i {
+    display: block;
+    width: 42px;
+    height: 5px;
+    background: #8aaba6;
+    border-radius: 8px;
+    margin: auto;
+  }
+  .compact aside {
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  .compact .grip {
+    height: 46px;
+  }
+  .compact aside > :not(.grip) {
+    display: none;
+  }
+  .planner h2 {
+    font-size: 23px;
+  }
+  .places {
+    margin: 8px 0 68px;
+  }
+  .place {
+    min-height: 60px;
+    padding: 6px 0;
+  }
+  .prefs {
+    display: flex;
+    text-align: left;
+    gap: 10px;
+    width: 100%;
+    min-height: 62px;
+  }
+  .prefs span {
+    flex: 1;
+    min-width: 0;
+  }
+  .prefs small {
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .prefs svg {
+    color: var(--brand);
+  }
+  .prefs[aria-expanded="true"] {
+    margin-bottom: 14px;
+  }
+  .planner .maplibregl-ctrl-top-right {
+    right: 0;
+    top: 0;
+  }
+  .report {
+    right: auto;
+    left: 12px;
+    height: 44px;
+    bottom: calc(var(--sheet) + 26px);
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .planner .slope-key {
+    left: 50%;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .planner .nav-panel {
+    left: 8px;
+    max-width: calc(100% - 68px);
+    max-height: 55%;
+    overflow: auto;
+  }
+  .planner:has(.nav-panel) {
+    --sheet: min(390px, 42dvh);
+  }
+  .planner.compact:has(.nav-panel) {
+    --sheet: 46px;
+  }
+}
+@media (max-width: 365px) {
+  .planner h1 {
+    font-size: 18px;
+  }
+  .planner h1 img {
+    width: 34px;
+  }
+  .planner aside {
+    padding-inline: 13px;
+  }
+  .region svg:first-child {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (max-width: 899px) {
+  .planner {
+    --bar: 50px;
+    --sheet: 46dvh;
+  }
+  .planner.compact {
+    --sheet: 46px;
+  }
+}
+
+.planner header .locate {
+  position: absolute;
+  top: calc(var(--bar) + 124px);
+  right: 22px;
+  z-index: 1;
+  justify-content: center;
+  background: white;
+  color: var(--brand);
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px #083c4226;
+}
+.planner header .locate:hover,
+.planner dialog button:hover {
+  background: #e9f7f2;
+}
+.planner dialog button:focus-visible,
+.planner header .locate:focus-visible {
+  outline-color: #b94b00;
+}
+.planner dialog .go:hover {
+  background: #c7ed00;
+}
+@media (max-width: 899px) {
+  .planner header .locate {
+    top: auto;
+    bottom: calc(var(--sheet) + 26px);
+    right: 12px;
+  }
+  .planner h1 {
+    flex-shrink: 0;
+  }
+  .planner header .region {
+    max-width: 42vw;
+  }
+  .planner .region span {
+    line-height: 1.25;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .planner .region svg:last-child {
+    width: 14px;
+  }
+}
+@media (max-height: 640px) and (max-width: 899px) {
+  .planner .maplibregl-ctrl-top-right {
+    display: none;
+  }
+}

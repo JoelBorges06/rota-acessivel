@@ -124,8 +124,8 @@
     );
   }
 
-  function terrain(path, grid) {
-    if (!grid || path.length < 2) return null;
+  function samples(path) {
+    if (path.length < 2) return null;
     const d = [0];
     for (let i = 1; i < path.length; i++) {
       d.push(d[i - 1] + distanceToSegment(path[i], path[i - 1], path[i - 1]));
@@ -134,16 +134,27 @@
     if (length < 90 || length > 100000) return null;
     const n = Math.ceil(length / 30),
       step = length / n;
-    const heights = [];
+    const points = [];
     for (let i = 0, j = 1; i <= n; i++) {
       const pos = i * step;
       while (j < path.length - 1 && d[j] < pos) j++;
       const t = (pos - d[j - 1]) / (d[j] - d[j - 1] || 1);
       const point = path[j].map((v, k) => path[j - 1][k] * (1 - t) + v * t);
-      const h = elevation(grid, point);
-      if (h === null) return null;
-      heights.push(h);
+      points.push(point);
     }
+    return { points, step };
+  }
+
+  function terrain(path, grid) {
+    if (!grid) return null;
+    const profile = samples(path);
+    if (!profile) return null;
+    const { points, step } = profile;
+    const n = points.length - 1;
+    const heights = points.map((p) =>
+      typeof grid === "function" ? grid(p) : elevation(grid, p),
+    );
+    if (!heights.every(Number.isFinite)) return null;
     // Smooth one cell on either side before comparing rolling ~90 m sections.
     const levels = heights.map((v, i) =>
       i === 0 || i === n ? v : (heights[i - 1] + 2 * v + heights[i + 1]) / 4,
@@ -245,6 +256,7 @@
     nearby,
     evaluate,
     rank,
+    samples,
     terrain,
     elevation,
     slopeSegments,
