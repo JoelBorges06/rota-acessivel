@@ -437,7 +437,6 @@ export default function Address({
             Usar minha localização
           </button>
         )}
-        <small role="status">{message}</small>
         <span role="status" className="sr-only">
           {results.length > 0 && (
             <span>
@@ -447,6 +446,9 @@ export default function Address({
           )}
         </span>
       </form>
+      <small className="address-status" role="status">
+        {message}
+      </small>
 
       {!!recent.length && (
         <section
