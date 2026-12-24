@@ -12,7 +12,7 @@ import "./planner.css";
 import "./light.css";
 import "./dark.css";
 import Picker from "./picker";
-import Address, { selectedPoint } from "./address";
+import Address, { selectedPoint, selectedGps } from "./address";
 import { turnsFromSteps, type Step } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
@@ -514,7 +514,8 @@ export default function Page() {
       live = false;
     };
   }, [token]);
-  function reset(example: boolean) {
+  function reset(example: boolean, origin: Point | null = null) {
+    const keepDestination = origin && !demo ? points[1] : null;
     setCollapsed(false);
     setPrefs(false);
     document.querySelector(".planner aside")?.scrollTo(0, 0);
@@ -526,15 +527,23 @@ export default function Page() {
     setTrial([]);
     setDemo(example);
     select(0);
-    setFieldKeys((keys) => keys.map((k) => k + 2));
+    setFieldKeys((keys) =>
+      keys.map((k, i) => (i === 1 && keepDestination ? k : k + 2)),
+    );
     setPoints(
-      example ? [pilot[0].path[0], pilot[0].path.at(-1)!] : [null, null],
+      example
+        ? [pilot[0].path[0], pilot[0].path.at(-1)!]
+        : [origin, keepDestination],
     );
     setRoutes(example ? pilot : []);
     say(
       example
         ? "Exemplo de Salvador. Registros temporários."
-        : "Busque os endereços ou marque os pontos no mapa.",
+        : keepDestination
+          ? "Calcule o percurso entre A e B."
+          : origin
+            ? "Escolha o destino."
+            : "Busque os endereços ou marque os pontos no mapa.",
     );
   }
   function choose(index: number, p: Point | null) {
@@ -697,8 +706,8 @@ export default function Page() {
           region={region}
           hasTrip={points.some(Boolean) || adding}
           disabled={busy}
-          onChange={(next) => {
-            reset(false);
+          onChange={(next, fix) => {
+            reset(false, fix ? selectedGps(next.center, fix) : null);
             setRegion(next);
           }}
         />

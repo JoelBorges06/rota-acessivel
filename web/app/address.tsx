@@ -85,6 +85,12 @@ async function findPlaces(
 
 // Only deliberate selections enter history, never positions from automatic rerouting.
 const selections = new WeakMap<Point, number>();
+export type GpsFix = { accuracy: number; adjusted: boolean };
+const gpsSelections = new WeakMap<Point, GpsFix>();
+export function selectedGps(point: Point, fix: GpsFix) {
+  gpsSelections.set(point, fix);
+  return selectedPoint(point);
+}
 export function selectedPoint(point: Point) {
   selections.set(point, Date.now());
   return point;
@@ -171,7 +177,7 @@ export default function Address({
   const namedPoint = useRef<Point | null>(null);
   const approximate = useRef(false);
   const gps = useGpsCheck();
-  const gpsPoint = useRef<Point | null>(null);
+  const fix = point && gpsSelections.get(point);
   const [lookup, setLookup] = useState<"idle" | "found" | "missing">("idle");
   useLayoutEffect(() => {
     setLookup(
@@ -180,6 +186,7 @@ export default function Address({
         : "idle",
     );
     if (!point || point === namedPoint.current) return;
+    if (gpsSelections.has(point)) setText("Minha localização");
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 10000);
     let current = true;
@@ -191,7 +198,7 @@ export default function Address({
           if (!current) return;
           setText(
             place?.label ||
-              (point === gpsPoint.current
+              (gpsSelections.has(point)
                 ? "Minha localização"
                 : "Ponto marcado no mapa"),
           );
@@ -292,16 +299,10 @@ export default function Address({
         gps.check(coords, (p, adjusted) => {
           if (n !== seq.current) return;
           setText("");
-          gpsPoint.current = selectedPoint(p);
           setLoading(false);
-          setMessage(
-            adjusted
-              ? "Ponto ajustado manualmente."
-              : "Precisão estimada de " +
-                  Math.ceil(coords.accuracy) +
-                  " m. Confira o ponto A no mapa.",
+          latestChoose.current(
+            selectedGps(p, { accuracy: coords.accuracy, adjusted }),
           );
-          latestChoose.current(gpsPoint.current);
         });
       },
       (error) => fail(error?.code),
@@ -550,6 +551,11 @@ export default function Address({
       <small className="address-status" role="status">
         {[
           message,
+          !message &&
+            fix &&
+            (fix.adjusted
+              ? "Ponto ajustado manualmente."
+              : `Precisão estimada de ${Math.ceil(fix.accuracy)} m. Confira o ponto ${index ? "B" : "A"} no mapa.`),
           lookup === "missing"
             ? title + ": endereço indisponível. O ponto foi mantido."
             : "",

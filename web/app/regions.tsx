@@ -1,4 +1,5 @@
 import { useGpsCheck } from "./gps-check";
+import type { GpsFix } from "./address";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { brazil, position, type Area } from "./location";
 import states from "./estados.json";
@@ -87,7 +88,7 @@ export default function Regions({
   hasTrip,
 }: {
   region: Area;
-  onChange: (a: Area) => void;
+  onChange: (a: Area, origin?: GpsFix) => void;
   disabled: boolean;
   hasTrip: boolean;
 }) {
@@ -118,12 +119,14 @@ export default function Regions({
     } catch {}
     search.current?.focus({ preventScroll: true });
   }
-  function apply(id: string, next: Area, restoring = false) {
+  function apply(id: string, next: Area, restoring = false, origin?: GpsFix) {
     if (restoring && trip.current) return;
     if (
       trip.current &&
       !confirm(
-        "Trocar a região encerra o trajeto e limpa os pontos. Continuar?",
+        origin
+          ? "Usar sua localização como origem e encerrar o trajeto atual?"
+          : "Trocar a região encerra o trajeto e limpa os pontos. Continuar?",
       )
     )
       return;
@@ -138,14 +141,14 @@ export default function Regions({
     setCity("");
     setUf("");
     dialog.current?.close();
-    update.current(next);
+    update.current(next, origin);
   }
   function choose(id: string) {
     const next = area(id, cities);
     if (next) apply(id, next);
   }
   const gpsCheck = useGpsCheck();
-  async function gps(list: City[], restoring = false) {
+  async function gps(list: City[], mode: "restore" | "center" | "origin") {
     const n = ++request.current;
     setNotice("Localizando…");
     setPending(true);
@@ -153,7 +156,7 @@ export default function Regions({
       const coords = await position();
       if (n !== request.current) return;
       setNotice("");
-      gpsCheck.check(coords, ([latitude, longitude]) => {
+      gpsCheck.check(coords, ([latitude, longitude], adjusted) => {
         if (n !== request.current) return;
         let nearest: City | undefined,
           min = Infinity;
@@ -179,7 +182,10 @@ export default function Regions({
             zoom: 15,
             gps: true,
           },
-          restoring,
+          mode === "restore",
+          mode === "origin"
+            ? { accuracy: coords.accuracy, adjusted }
+            : undefined,
         );
       });
     } catch {
@@ -223,7 +229,7 @@ export default function Regions({
         if (restored.current || !active || initial !== request.current) return;
         restored.current = true;
         if (active === "gps") {
-          void gps(list, true);
+          void gps(list, "restore");
           return;
         }
         const next = area(active, list);
@@ -320,7 +326,7 @@ export default function Regions({
           className="locate"
           disabled={pending || disabled}
           aria-label="Centralizar mapa pelo GPS"
-          onClick={() => gps(cities)}
+          onClick={() => gps(cities, "center")}
         >
           <Icon name="gps" />
         </button>
@@ -364,7 +370,7 @@ export default function Regions({
           <button
             className="location-button"
             disabled={pending}
-            onClick={() => gps(cities)}
+            onClick={() => gps(cities, "origin")}
           >
             <Icon name="gps" />
             Usar minha localização
