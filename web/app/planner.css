@@ -880,7 +880,7 @@
   margin: 14px 0 18px;
   min-height: 48px;
 }
-.planner .regions #regionTitle:focus {
+.planner dialog h2[tabindex="-1"]:focus {
   outline: none !important;
 }
 .planner dialog.regions label {

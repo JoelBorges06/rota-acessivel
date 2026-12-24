@@ -4,6 +4,7 @@ import type { Map as MapInstance, Marker } from "maplibre-gl";
 import { followTheme, streetStyle } from "./map-style";
 import Icon from "./planner-icon";
 import { openGpsSettings } from "./location";
+import { showDialog } from "./dialog";
 export function GpsSettings({ action }: { action?: string }) {
   if (!action) return null;
   return (
@@ -51,7 +52,7 @@ function GpsCheck({ review, close }: { review: Review; close: () => void }) {
   }
   useEffect(() => {
     const d = dialog.current!;
-    d.showModal();
+    showDialog(d);
     let live = true;
     import("maplibre-gl")
       .then(({ default: ml }) => {
@@ -101,7 +102,7 @@ function GpsCheck({ review, close }: { review: Review; close: () => void }) {
       onCancel={close}
     >
       <div className="between">
-        <h2>Confirme sua localização</h2>
+        <h2 tabIndex={-1}>Confirme sua localização</h2>
         <button
           className="dismiss"
           type="button"

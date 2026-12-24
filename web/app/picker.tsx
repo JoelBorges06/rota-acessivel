@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
+import { showDialog } from "./dialog";
 import Icon from "./planner-icon";
 import mobility from "../../src/mobility.json";
 
@@ -111,7 +112,7 @@ export default function Picker({
       r = trigger.current!.getBoundingClientRect();
     d.style.setProperty("--anchor", r.left + "px");
     d.style.setProperty("--width", r.width + "px");
-    d.showModal();
+    showDialog(d);
     const height = d.offsetHeight;
     const top =
       r.bottom + 8 + height <= innerHeight
@@ -156,7 +157,7 @@ export default function Picker({
         }}
       >
         <div className="between">
-          <h2>{label}</h2>
+          <h2 tabIndex={-1}>{label}</h2>
           <button
             aria-label="Fechar"
             className="dismiss"

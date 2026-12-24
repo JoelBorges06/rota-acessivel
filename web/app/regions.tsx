@@ -1,4 +1,5 @@
 import { GpsSettings, useGpsCheck } from "./gps-check";
+import { showDialog } from "./dialog";
 import type { GpsFix } from "./address";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { brazil, gpsProblem, position, type Area } from "./location";
@@ -186,7 +187,7 @@ export default function Regions({
         const problem = gpsProblem(error);
         setNotice(problem.text);
         setSettings(problem.action);
-        dialog.current?.showModal();
+        showDialog(dialog.current);
       }
     } finally {
       if (n === request.current) setPending(false);
@@ -194,10 +195,7 @@ export default function Regions({
   }
   useEffect(() => {
     setRecent(remembered());
-    const show = () => {
-      dialog.current?.showModal();
-      dialog.current?.querySelector<HTMLElement>("#regionTitle")?.focus();
-    };
+    const show = () => showDialog(dialog.current);
     const observer = new MutationObserver(() => {
       if (!document.querySelector(".opening")) {
         observer.disconnect();
@@ -287,7 +285,7 @@ export default function Regions({
       <button
         className="region"
         disabled={disabled}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => showDialog(dialog.current)}
         aria-label={"Trocar localização. " + region.name}
       >
         <Icon name="pin" />
@@ -298,7 +296,7 @@ export default function Regions({
         className="help"
         aria-label="Como usar"
         onClick={() => {
-          help.current?.showModal();
+          showDialog(help.current);
           help.current?.querySelector(".guide-content")?.scrollTo(0, 0);
         }}
       >
@@ -527,7 +525,7 @@ export default function Regions({
         }}
       >
         <div className="between">
-          <h2>Como usar</h2>
+          <h2 tabIndex={-1}>Como usar</h2>
           <button
             type="button"
             className="dismiss"

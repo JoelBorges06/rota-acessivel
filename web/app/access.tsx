@@ -3,6 +3,7 @@ import type { Result } from "../../src/routing";
 import { unreported } from "../../src/coverage";
 import Icon from "./planner-icon";
 import { outside } from "./picker";
+import { showDialog } from "./dialog";
 
 export function Reading() {
   const modal = useRef<HTMLDialogElement>(null);
@@ -25,7 +26,7 @@ export function Reading() {
         className="reading"
         aria-label="Acessibilidade visual"
         aria-haspopup="dialog"
-        onClick={() => modal.current?.showModal()}
+        onClick={() => showDialog(modal.current)}
       >
         Aa
       </button>
@@ -36,7 +37,7 @@ export function Reading() {
         onClick={outside}
       >
         <div className="between">
-          <h2>Acessibilidade visual</h2>
+          <h2 tabIndex={-1}>Acessibilidade visual</h2>
           <button
             className="dismiss"
             aria-label="Fechar"
