@@ -245,6 +245,11 @@ export default function Regions({
   const search = useRef<HTMLInputElement>(null),
     list = useRef<HTMLDivElement>(null);
   const term = normalize(query);
+  function filterPlaces(value: string) {
+    setQuery(value);
+    setCity("");
+    if (list.current) list.current.scrollTop = 0;
+  }
   const previous = cities.find((c) => String(c[0]) === recent[0]);
   const matches = uf
     ? []
@@ -391,12 +396,21 @@ export default function Regions({
               placeholder={
                 uf ? "Pesquisar cidade" : "Pesquisar estado, sigla ou cidade"
               }
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setCity("");
-                if (list.current) list.current.scrollTop = 0;
-              }}
+              onChange={(e) => filterPlaces(e.target.value)}
             />
+            {query && (
+              <button
+                type="button"
+                className="clear-search"
+                aria-label="Limpar busca de localização"
+                onClick={() => {
+                  filterPlaces("");
+                  search.current?.focus();
+                }}
+              >
+                <Icon name="close" />
+              </button>
+            )}
           </div>
           <div className="choices" ref={list}>
             {!uf &&

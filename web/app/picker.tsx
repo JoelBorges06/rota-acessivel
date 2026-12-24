@@ -95,6 +95,12 @@ export default function Picker({
     modal = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  function filterOptions(value: string) {
+    setQuery(value);
+    const list = modal.current?.querySelector(".picker-options");
+    if (list) list.scrollTop = 0;
+  }
   const label = obstacle ? "Tipo de obstáculo" : "Como você se desloca?";
   const id = obstacle ? "type" : "profile";
   const names = obstacle
@@ -163,15 +169,12 @@ export default function Picker({
           <div className="find">
             <Icon name="search" />
             <input
+              ref={search}
               type="search"
               aria-label="Pesquisar obstáculo"
               placeholder="Pesquisar obstáculo"
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                const list = modal.current?.querySelector(".picker-options");
-                if (list) list.scrollTop = 0;
-              }}
+              onChange={(e) => filterOptions(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && names.length === 1) {
                   e.preventDefault();
@@ -180,6 +183,19 @@ export default function Picker({
                 }
               }}
             />
+            {query && (
+              <button
+                type="button"
+                className="clear-search"
+                aria-label="Limpar busca de obstáculos"
+                onClick={() => {
+                  filterOptions("");
+                  search.current?.focus();
+                }}
+              >
+                <Icon name="close" />
+              </button>
+            )}
           </div>
         )}
         <div className="picker-options">

@@ -284,6 +284,9 @@ html.contrast-mode {
 .contrast-mode .planner .maplibregl-ctrl-attrib a {
   color: var(--ink);
 }
+.contrast-mode .planner .grade-popup small {
+  color: var(--muted);
+}
 .contrast-mode .planner .maplibregl-popup-close-button {
   color: var(--ink);
   background: transparent;

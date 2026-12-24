@@ -728,10 +728,7 @@
   cursor: text;
 }
 .place > div button {
-  display: grid;
-  place-items: center;
   min-width: 40px;
-  padding: 0;
 }
 .planner dialog .pick:hover {
   background: #f0f8f5;
@@ -1053,7 +1050,8 @@
   background: #006b60;
   color: white;
 }
-.place input::-webkit-search-cancel-button {
+.place input::-webkit-search-cancel-button,
+.find input::-webkit-search-cancel-button {
   display: none;
 }
 @media (max-width: 899px) {
@@ -1123,9 +1121,6 @@
   text-decoration: underline;
 }
 .planner .recent-city .remove-recent {
-  display: grid;
-  place-items: center;
-  padding: 0;
   min-width: 34px;
   color: #527871;
   flex: none;
@@ -1292,8 +1287,6 @@
 }
 .planner .history .remove-recent {
   min-height: 40px;
-  padding: 0;
-  justify-content: center;
   background: transparent;
   color: #527871;
 }
@@ -1509,4 +1502,57 @@
 }
 .planner .between button {
   flex: none;
+}
+
+/* Keep the icon centered independently of header and list button spacing. */
+.planner
+  button:is(
+    .dismiss,
+    .remove-recent,
+    .clear-search,
+    .maplibregl-popup-close-button
+  ),
+.planner .place > div > button:enabled {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  padding: 0;
+  gap: 0;
+  line-height: 1;
+}
+.planner dialog button.dismiss {
+  height: 42px;
+}
+.planner dialog .find .clear-search {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: -4px -12px -4px 0;
+  border: 0;
+  border-radius: 50%;
+}
+.planner button:is(.dismiss, .clear-search) svg {
+  width: 20px;
+  height: 20px;
+}
+.planner .grade-popup .maplibregl-popup-close-button {
+  height: 36px;
+  min-height: 36px;
+  font-size: 0;
+}
+.planner .grade-popup .maplibregl-popup-close-button::before,
+.planner .grade-popup .maplibregl-popup-close-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.planner .grade-popup .maplibregl-popup-close-button::after {
+  transform: rotate(-45deg);
 }
