@@ -1,6 +1,5 @@
 .opening {
-  --unit: min(0.27778vw, 0.15385dvh, 1.25px);
-  --ease: cubic-bezier(0.33, 0, 0.67, 1);
+  --size: min(98vw, 72dvh, 510px);
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -9,132 +8,139 @@
   overflow: hidden;
   touch-action: none;
   color: white;
+  background: radial-gradient(
+    ellipse at 50% 43%,
+    #007e70 0%,
+    #005750 47%,
+    #022b34 100%
+  );
   animation: opening-limit 10s step-end forwards;
+  transition: opacity 0.46s ease-in 0.08s;
 }
-.opening-background {
-  position: absolute;
-  inset: 0;
-  background: #00645c;
-}
+.opening-background,
 .opening-background > div {
   position: absolute;
-  inset: -12px 0;
-  background-size: 100% 100%;
-  animation: opening-drift 4.2s ease-in-out infinite alternate;
+  inset: 0;
 }
-.opening > img {
-  position: absolute;
-  width: calc(98 * var(--unit));
-  top: calc(50% - 111 * var(--unit));
-  aspect-ratio: 1;
-  animation: opening-pop 0.62s var(--ease);
+.opening-background {
+  opacity: 0.6;
+  mask-image: radial-gradient(ellipse, transparent 10%, black 85%);
 }
-.opening-caption {
-  position: absolute;
-  top: calc(50% + 6 * var(--unit));
+.opening-background > div {
+  background-size: cover;
+  background-position: center;
+}
+.opening-brand {
+  position: relative;
+  width: var(--size);
   text-align: center;
+  transform: translateY(-6%);
+  transition:
+    opacity 0.32s,
+    scale 0.5s ease-in;
 }
-.opening-caption strong {
-  display: block;
-  font:
-    700 calc(32 * var(--unit))/1.3 system-ui,
-    sans-serif;
-  letter-spacing: -0.035em;
-  animation: opening-title 0.57s var(--ease) 0.48s backwards;
+.opening-symbol {
+  display: grid;
+  place-items: center;
+  position: relative;
 }
-.opening-caption span {
-  color: #dcff08;
+.opening-symbol svg,
+.opening-symbol img {
+  grid-area: 1/1;
 }
-.opening-track {
-  position: absolute;
-  top: calc(80 * var(--unit));
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(122 * var(--unit));
-  height: 3px;
-  border-radius: 8px;
-  background: #509589;
-  animation: opening-show 0.4s ease 0.8s both;
+.opening-symbol svg {
+  width: 100%;
+  animation: opening-in 0.45s ease-out both;
 }
-.opening-track::before,
-.opening-track::after {
+.opening-symbol img {
+  position: relative;
+  width: 31%;
+  border-radius: 23%;
+  box-shadow:
+    0 12px 26px #002a3159,
+    0 0 0 1px #a2ffee59;
+  animation: opening-mark 0.65s cubic-bezier(0.19, 1, 0.32, 1) 0.43s both;
+}
+.opening-symbol::before {
   content: "";
   position: absolute;
-  background: #dcff08;
-  border-radius: 8px;
-  animation: opening-progress 2.15s var(--ease) 0.92s both;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #baffde;
+  animation: opening-wave 1.8s ease-out 0.65s infinite both;
 }
-.opening-track::before {
-  inset: 0;
-  transform-origin: left;
+.opening-route {
+  stroke-dasharray: 1;
+  animation: opening-trace 1.25s ease-in-out 0.12s both;
 }
-.opening-track::after {
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  transform: translate(-50%, -50%);
-  animation-name: opening-dot;
+.opening-start,
+.opening-end {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: opening-mark 0.34s ease-out both;
 }
-.opening.leaving .opening-caption {
-  animation: opening-hide 0.45s ease forwards;
+.opening-end {
+  animation-delay: 1.26s;
 }
-.opening.leaving .opening-background {
-  animation: opening-hide 0.53s ease 0.55s forwards;
+.opening-brand strong {
+  display: block;
+  margin-top: 5%;
+  font:
+    750 calc(var(--size) * 0.096)/1.15 system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  animation: opening-in 0.58s ease-out 0.69s both;
 }
-.opening.leaving > img {
-  animation: opening-move 0.9s var(--ease) 0.13s forwards;
+.opening-brand span {
+  color: #dcff08;
 }
-@keyframes opening-move {
-  to {
-    transform: var(--destination, scale(0.95));
-  }
+.opening.leaving {
+  opacity: 0;
+  pointer-events: none;
 }
-@keyframes opening-drift {
-  40% {
-    transform: translateY(10px);
-  }
-  to {
-    transform: translateY(-10px);
-  }
+.opening.leaving .opening-brand {
+  opacity: 0;
+  scale: 1.06;
 }
-@keyframes opening-pop {
-  from {
-    transform: scale(0.62);
-  }
-}
-@keyframes opening-title {
+@keyframes opening-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(8px);
   }
 }
-@keyframes opening-show {
+@keyframes opening-mark {
   from {
     opacity: 0;
+    transform: scale(0.6);
   }
-  to {
+  70% {
     opacity: 1;
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
   }
 }
-@keyframes opening-hide {
+@keyframes opening-wave {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  20% {
+    opacity: 0.45;
+  }
   to {
     opacity: 0;
+    transform: scale(1.85);
   }
 }
-@keyframes opening-progress {
+@keyframes opening-trace {
   from {
-    transform: scaleX(0);
+    stroke-dashoffset: 1;
   }
   to {
-    transform: scaleX(1);
-  }
-}
-@keyframes opening-dot {
-  from {
-    left: 0;
-  }
-  to {
-    left: 100%;
+    stroke-dashoffset: 0;
   }
 }
 @keyframes opening-limit {
@@ -143,10 +149,15 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .opening * {
+  .opening,
+  .opening .opening-brand {
+    transition: none;
+  }
+  .opening *,
+  .opening *::before {
     animation: none !important;
   }
-  .opening-track {
+  .opening-symbol::before {
     display: none;
   }
 }
