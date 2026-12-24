@@ -1,0 +1,9 @@
+api/src/
+api/tsconfig.json
+.env*
+**/.env*
+.runtime/
+dist/
+mobile/node_modules/
+**/.next/
+web/out/

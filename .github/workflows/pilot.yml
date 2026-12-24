@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 env:
-  EXPO_PUBLIC_WEB_URL: https://joelborges06.github.io/rota-acessivel/
+  EXPO_PUBLIC_WEB_URL: https://rotaacessivel.vercel.app/
   ROTA_ANDROID_UPDATES: "1"
   EXPO_NO_TELEMETRY: "1"
 permissions:

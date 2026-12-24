@@ -39,9 +39,19 @@ async function findPlaces(
     ...(center ? { lat: center[0].toFixed(2), lon: center[1].toFixed(2) } : {}),
     limit: "24",
   });
-  const res = await fetch("https://photon.komoot.io/api/?" + params, {
-    signal,
-  });
+  const res =
+    location.hostname === "rotaacessivel.vercel.app"
+      ? await fetch("/api/geocode", {
+          method: "POST",
+          signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            q: query.trim(),
+            lat: center && Number(center[0].toFixed(2)),
+            lon: center && Number(center[1].toFixed(2)),
+          }),
+        })
+      : await fetch("https://photon.komoot.io/api/?" + params, { signal });
   if (!res.ok) return res;
   const { features } = await res.json();
   const places: Place[] = [];

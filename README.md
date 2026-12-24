@@ -2,7 +2,7 @@
 
 ## Publicação e versões do Android
 
-Cada envio à `main` aciona `.github/workflows/pilot.yml`. Após os testes, o GitHub Actions publica o [site estático](https://joelborges06.github.io/rota-acessivel/) e o pacote Android no Pages. A API local fica fora da publicação. Recarregue a página para obter o site atualizado. O cache pode levar alguns minutos para expirar.
+O aplicativo Android abre o [Rota Acessível na Vercel](https://rotaacessivel.vercel.app/). A configuração de publicação na raiz do domínio está em `vercel.json`. Cada envio à `main` aciona `.github/workflows/pilot.yml` para publicar a [cópia do site](https://joelborges06.github.io/rota-acessivel/) e as atualizações assinadas do Android no GitHub Pages. A API local fica fora da publicação.
 
 Instale **Rota Acessível Beta** em [Releases](https://github.com/JoelBorges06/rota-acessivel/releases). A versão 0.1.0 tinha assinatura temporária. O Beta usa outro identificador e mantém os dados separados. Confira as preferências e permissões antes de remover o aplicativo antigo.
 
