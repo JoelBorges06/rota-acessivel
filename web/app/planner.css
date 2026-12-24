@@ -728,7 +728,10 @@
   cursor: text;
 }
 .place > div button {
+  display: grid;
+  place-items: center;
   min-width: 40px;
+  padding: 0;
 }
 .planner dialog .pick:hover {
   background: #f0f8f5;
