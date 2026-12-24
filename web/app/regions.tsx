@@ -14,7 +14,6 @@ const normalize = (s: string) =>
     .toLowerCase()
     .trim();
 const key = "rota-region-v1";
-const currentKey = "rota-active-region";
 function remembered(): string[] {
   try {
     const list = JSON.parse(localStorage.getItem(key) || "[]");
@@ -105,22 +104,17 @@ export default function Regions({
     [retry, setRetry] = useState(0);
   const update = useRef(onChange);
   update.current = onChange;
-  const restored = useRef(false);
   const trip = useRef(hasTrip);
   trip.current = hasTrip;
   function removeRecent(id: string) {
     const next = recent.filter((item) => item !== id);
     setRecent(next);
     try {
-      // Older installations stored the active region as the first history item.
-      if (!localStorage.getItem(currentKey) && recent[0])
-        localStorage.setItem(currentKey, recent[0]);
       localStorage.setItem(key, JSON.stringify(next));
     } catch {}
     search.current?.focus({ preventScroll: true });
   }
-  function apply(id: string, next: Area, restoring = false, origin?: GpsFix) {
-    if (restoring && trip.current) return;
+  function apply(id: string, next: Area, origin?: GpsFix) {
     if (
       trip.current &&
       !confirm(
@@ -133,10 +127,8 @@ export default function Regions({
     const history = [id, ...remembered().filter((i) => i !== id)].slice(0, 5);
     setRecent(history);
     try {
-      localStorage.setItem(currentKey, id);
       localStorage.setItem(key, JSON.stringify(history));
     } catch {}
-    restored.current = true;
     setQuery("");
     setCity("");
     setUf("");
@@ -149,13 +141,13 @@ export default function Regions({
   }
   const gpsCheck = useGpsCheck();
   const [settings, setSettings] = useState<string>();
-  async function gps(list: City[], mode: "restore" | "center" | "origin") {
+  async function gps(list: City[], mode: "center" | "origin") {
     const n = ++request.current;
     setNotice("Localizando…");
     setSettings(undefined);
     setPending(true);
     try {
-      const coords = await position(mode !== "restore");
+      const coords = await position();
       if (n !== request.current) return;
       setNotice("");
       gpsCheck.check(coords, ([latitude, longitude], adjusted) => {
@@ -184,7 +176,6 @@ export default function Regions({
             zoom: 15,
             gps: true,
           },
-          mode === "restore",
           mode === "origin"
             ? { accuracy: coords.accuracy, adjusted }
             : undefined,
@@ -202,26 +193,8 @@ export default function Regions({
     }
   }
   useEffect(() => {
-    let live = true;
-    const initial = request.current;
-    const saved = remembered();
-    setRecent(saved);
-    // On the website, history is for suggestions only. Only the installed
-    // app restores a region or GPS automatically.
-    const native = window as Window & {
-      rotaNative?: boolean;
-      ReactNativeWebView?: unknown;
-    };
-    let active: string | undefined;
-    if (native.rotaNative || native.ReactNativeWebView) {
-      active = saved[0];
-      try {
-        active = localStorage.getItem(currentKey) || active;
-      } catch {}
-    }
-    const show = () => {
-      if (live && !restored.current && !active) dialog.current?.showModal();
-    };
+    setRecent(remembered());
+    const show = () => dialog.current?.showModal();
     const observer = new MutationObserver(() => {
       if (!document.querySelector(".opening")) {
         observer.disconnect();
@@ -231,32 +204,28 @@ export default function Regions({
     if (document.querySelector(".opening"))
       observer.observe(document.body, { childList: true });
     else show();
+    return () => {
+      observer.disconnect();
+      request.current++;
+    };
+  }, []);
+
+  useEffect(() => {
+    let live = true;
     fetch((process.env.NEXT_PUBLIC_PAGES_PATH || "") + "/cidades.json", {
       signal: AbortSignal.timeout(12000),
     })
       .then((r) => r.json())
       .then((list: City[]) => {
-        if (!live) return;
-        setCities(list);
-        if (restored.current || !active || initial !== request.current) return;
-        restored.current = true;
-        if (active === "gps") {
-          void gps(list, "restore");
-          return;
-        }
-        const next = area(active, list);
-        if (next && !trip.current) update.current(next);
+        if (live) setCities(list);
       })
       .catch(() => {
         if (live) {
           setNotice("Não foi possível carregar o catálogo de cidades.");
-          if (active && !restored.current) dialog.current?.showModal();
         }
       });
     return () => {
       live = false;
-      observer.disconnect();
-      request.current++;
     };
   }, [retry]);
 
@@ -353,7 +322,6 @@ export default function Regions({
           setPending(false);
           setSettings(undefined);
           setNotice("");
-          restored.current = true;
           if (list.current) list.current.scrollTop = 0;
           setQuery("");
           setUf("");
@@ -536,8 +504,8 @@ export default function Regions({
           </>
         )}
         <small>
-          O GPS usa a sede municipal mais próxima. Sua escolha fica neste
-          dispositivo.{" "}
+          O GPS usa a sede municipal mais próxima. As cidades recentes ficam
+          neste dispositivo.{" "}
           <a href="https://github.com/kelvins/municipios-brasileiros">
             Fonte das localidades
           </a>
