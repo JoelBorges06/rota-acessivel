@@ -194,7 +194,10 @@ export default function Regions({
   }
   useEffect(() => {
     setRecent(remembered());
-    const show = () => dialog.current?.showModal();
+    const show = () => {
+      dialog.current?.showModal();
+      dialog.current?.querySelector<HTMLElement>("#regionTitle")?.focus();
+    };
     const observer = new MutationObserver(() => {
       if (!document.querySelector(".opening")) {
         observer.disconnect();
@@ -329,7 +332,9 @@ export default function Regions({
         }}
       >
         <div className="between">
-          <h2 id="regionTitle">Escolha sua localização</h2>
+          <h2 id="regionTitle" tabIndex={-1}>
+            Escolha sua localização
+          </h2>
           <button
             className="dismiss"
             aria-label="Fechar"
