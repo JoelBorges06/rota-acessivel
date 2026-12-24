@@ -6,7 +6,7 @@ O aplicativo Android abre o [Rota Acessível na Vercel](https://rotaacessivel.ve
 
 Instale **Rota Acessível Beta** em [Releases](https://github.com/JoelBorges06/rota-acessivel/releases). A versão 0.1.0 tinha assinatura temporária. O Beta usa outro identificador e mantém os dados separados. Confira as preferências e permissões antes de remover o aplicativo antigo.
 
-Ao iniciar o Beta com internet, o Expo Updates baixa o pacote compatível em segundo plano. Encerre e abra o app novamente após o download. A atualização não interrompe a navegação. Compare o identificador em **Sobre esta versão** com os oito primeiros caracteres do segundo campo de `node mobile/scripts/verify-ota.cjs --live`. Esse comando valida assinatura, compatibilidade e hashes do pacote público. A versão do site corresponde ao início do commit publicado.
+Ao iniciar o Beta com internet, o Expo Updates baixa o pacote compatível em segundo plano. Encerre e abra o app novamente após o download. A atualização não interrompe a navegação. Compare o identificador em **Como usar → Sobre esta versão** com os oito primeiros caracteres do segundo campo de `node mobile/scripts/verify-ota.cjs --live`. Esse comando valida assinatura, compatibilidade e hashes do pacote público. A versão do site corresponde ao início do commit publicado.
 
 Ao mudar dependências nativas ou permissões, aumente a versão e o `android.versionCode` em `mobile/app.json` e sincronize a versão do pacote npm. Inclua novos arquivos de configuração nativa em `mobile/scripts/runtime.cjs`. Um novo identificador de compatibilidade gera outro APK assinado e uma pré-versão no GitHub. Instale esse APK manualmente. O Pages hospeda apenas o pacote da versão nativa atual.
 

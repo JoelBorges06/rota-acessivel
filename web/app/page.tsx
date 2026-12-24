@@ -202,27 +202,6 @@ function findFlatter(
     return data.measured.map((r) => ({ ...r, localTerrain: data.local }));
   });
 }
-function VersionInfo() {
-  const [app, setApp] = useState("");
-  const site = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 8);
-  useEffect(() => {
-    function readVersion() {
-      setApp((window as Window & { rotaVersion?: string }).rotaVersion || "");
-    }
-    readVersion();
-    window.addEventListener("rota-version", readVersion);
-    return () => window.removeEventListener("rota-version", readVersion);
-  }, []);
-  if (!app && !site) return null;
-  return (
-    <details className="mt-5 text-sm text-slate-700">
-      <summary className="cursor-pointer py-3">Sobre esta versão</summary>
-      {site && <p>Site · {site}</p>}
-      {app && <p>{app}</p>}
-    </details>
-  );
-}
-
 export default function Page() {
   const [region, setRegion] = useState<Area>(brazil);
   const [prefs, setPrefs] = useState(false);
@@ -1130,21 +1109,6 @@ export default function Page() {
             </button>
           </div>
         ))}
-        <small className="mt-4">
-          A estimativa de inclinação usa blocos de relevo solicitados à AWS
-          conforme a região da rota. A partir de 3 caracteres, o texto digitado
-          é enviado ao Photon para sugerir endereços. A busca usa uma referência
-          aproximada da região ou do GPS, quando disponível. A ordenação por
-          proximidade é feita no dispositivo.
-          {!process.env.NEXT_PUBLIC_STATIC_SITE &&
-            " A busca manual usa o Nominatim."}{" "}
-          · ©{" "}
-          <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
-          Rotas a pé. Só analisamos os registros disponíveis a até 25 m. Um
-          trecho sem relatos pode ter barreiras. Coordenadas da rota são
-          enviadas ao OSRM. Durante a navegação, desvios confirmados enviam a
-          posição atual e o destino para recalcular o trajeto.
-        </small>
         {auth && !demo && (
           <details>
             <summary>Conta</summary>
@@ -1261,7 +1225,6 @@ export default function Page() {
             <p role="status">{notice}</p>
           </details>
         )}
-        <VersionInfo />
       </aside>
       <MapView
         region={region}

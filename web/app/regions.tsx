@@ -54,6 +54,27 @@ function area(id: string, list: City[]): Area | undefined {
       zoom: 13,
     };
 }
+function VersionInfo() {
+  const [app, setApp] = useState("");
+  const site = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 8);
+  useEffect(() => {
+    function readVersion() {
+      setApp((window as Window & { rotaVersion?: string }).rotaVersion || "");
+    }
+    readVersion();
+    window.addEventListener("rota-version", readVersion);
+    return () => window.removeEventListener("rota-version", readVersion);
+  }, []);
+  if (!app && !site) return null;
+  return (
+    <details className="border-t border-teal-100 text-teal-900 font-medium">
+      <summary className="cursor-pointer py-3">Sobre esta versão</summary>
+      {site && <p>Site · {site}</p>}
+      {app && <p>{app}</p>}
+    </details>
+  );
+}
+
 export default function Regions({
   region,
   onChange,
@@ -493,6 +514,36 @@ export default function Regions({
           Toque nos trechos coloridos para consultar a inclinação estimada.
           Cinza indica ausência de dados. Confira a acessibilidade no local.
         </p>
+        <details className="border-t border-teal-100">
+          <summary className="cursor-pointer py-3 text-teal-900 font-medium">
+            Dados e privacidade
+          </summary>
+          <p>
+            <strong>Endereços.</strong> A partir de 3 caracteres, a busca envia
+            o texto ao Photon com uma localização aproximada da região ou do
+            GPS, quando disponível.
+            {!process.env.NEXT_PUBLIC_STATIC_SITE &&
+              " A busca manual usa o Nominatim."}{" "}
+            A ordenação por distância e o histórico dos últimos cinco endereços
+            escolhidos ficam no dispositivo.
+          </p>
+          <p>
+            <strong>Rotas a pé.</strong> O OSRM recebe as coordenadas da rota.
+            Ao confirmar um desvio, o aplicativo envia a posição atual e o
+            destino para recalcular o trajeto.
+          </p>
+          <p>
+            <strong>Relevo e obstáculos.</strong> A inclinação é estimada com
+            dados da AWS da região do trajeto. Só são considerados os obstáculos
+            registrados a até 25 m da rota. Pode haver barreiras em trechos sem
+            relatos.
+          </p>
+          <p>
+            Mapa ©{" "}
+            <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+          </p>
+        </details>
+        <VersionInfo />
         <button className="go" onClick={() => help.current?.close()}>
           Entendi
         </button>
