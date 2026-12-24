@@ -22,8 +22,9 @@ export default function Opening() {
       rotaMapReady?: boolean;
     };
     const finish = () => setDone(true);
-    // The installed app already owns the entire opening animation.
-    if (browser.rotaNative || browser.ReactNativeWebView) {
+    // Older APKs still draw their own animation over the WebView.
+    const sharedOpening = navigator.userAgent.includes("RotaOpening/1");
+    if (!sharedOpening && (browser.rotaNative || browser.ReactNativeWebView)) {
       finish();
       return;
     }
@@ -65,7 +66,7 @@ export default function Opening() {
     timers.push(window.setTimeout(onReady, Math.max(0, 8000 - elapsed)));
     if (ready && motion.matches) finish();
     window.addEventListener("rota-map-ready", onReady);
-    window.addEventListener("rota-version", finish);
+    if (!sharedOpening) window.addEventListener("rota-version", finish);
     motion.addEventListener("change", finish);
     return () => {
       timers.forEach(clearTimeout);

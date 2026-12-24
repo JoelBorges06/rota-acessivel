@@ -2,7 +2,7 @@
   "expo": {
     "name": "Rota Acessível Beta",
     "slug": "rota-acessivel",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "icon": "./assets/icon.png",
     "platforms": ["ios", "android"],
     "ios": {
@@ -12,7 +12,7 @@
       }
     },
     "android": {
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#00645c"
