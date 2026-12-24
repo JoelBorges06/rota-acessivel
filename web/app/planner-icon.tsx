@@ -1,4 +1,15 @@
 const icons = {
+  ramp: "M2 19h20V6l-7 4m-5 3-8 6M14 5l-3 5 4 2-3 5",
+  crossing: "M3 5h18M3 19h18M5 9v6m5-6v6m5-6v6m5-6v6",
+  narrow: "M8 3v18M16 3v18M1 12h4l-2-2m2 2-2 2m20-2h-4l2-2m-2 2 2 2",
+  hole: "M2 10h5l3 6h5l3-6h4M6 5h4m4 0h4M8 20h9",
+  tactile:
+    "M4 4h16v16H4zM8 8h.1m4 0h.1m4 0h.1M8 12h.1m4 0h.1m4 0h.1M8 16h.1m4 0h.1m4 0h.1",
+  quiet: "M3 9h4l6-5v16l-6-5H3zM17 10l5 5m0-5-5 5",
+  hill: "M2 18l7-10 5 6 3-4 5 8",
+  blocked: "M3 8h18v8H3zM6 16v5m12-5v5M5 13l3-3m3 3 3-3m3 3 2-2",
+  works: "M3 20h18M6 20l5-16h2l5 16M9 10h6M8 15h8",
+
   landmark: "M3 9h18L12 3 3 9ZM5 12v6m5-6v6m4-6v6m5-6v6M3 21h18",
   street: "M7 3 3 21M17 3l4 18M12 3v3m0 5v2m0 5v3",
   suggestion: "m9 6 6 6-6 6",

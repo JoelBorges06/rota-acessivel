@@ -280,6 +280,7 @@ export default function Regions({
           setPending(false);
           setNotice("");
           restored.current = true;
+          if (list.current) list.current.scrollTop = 0;
           setQuery("");
           setUf("");
           setCity("");
@@ -325,7 +326,7 @@ export default function Regions({
             Recarregar cidades
           </button>
         )}
-        <div onKeyDown={moveChoice}>
+        <div className="region-search" onKeyDown={moveChoice}>
           <label htmlFor={uf ? "town" : "state"}>
             {uf ? "Cidade" : "Estado ou Distrito Federal"}
           </label>
@@ -348,6 +349,23 @@ export default function Regions({
             />
           </div>
           <div className="choices" ref={list}>
+            {!uf &&
+              !query &&
+              recent.some((i) => Number(i)) &&
+              cities.length > 0 && (
+                <>
+                  <div className="matches">
+                    <h3>Recentes</h3>
+                    {recent
+                      .filter((i) => Number(i))
+                      .map((id) => (
+                        <button key={id} onClick={() => choose(id)}>
+                          {area(id, cities)?.name}
+                        </button>
+                      ))}
+                  </div>
+                </>
+              )}
             {matches.map(([id, name]) => (
               <button
                 className="pick"
@@ -422,23 +440,6 @@ export default function Regions({
             </button>
           </>
         )}
-        {!uf &&
-          !query &&
-          recent.some((i) => Number(i)) &&
-          cities.length > 0 && (
-            <>
-              <h3>Recentes</h3>
-              <div className="matches">
-                {recent
-                  .filter((i) => Number(i))
-                  .map((id) => (
-                    <button key={id} onClick={() => choose(id)}>
-                      {area(id, cities)?.name}
-                    </button>
-                  ))}
-              </div>
-            </>
-          )}
         <small>
           O GPS usa a sede municipal mais próxima. Sua escolha fica neste
           dispositivo.{" "}

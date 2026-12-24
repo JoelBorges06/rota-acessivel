@@ -302,6 +302,7 @@
   bottom: -55px;
 }
 .profile-control label,
+.obstacle-control label,
 .planner .route-options legend {
   font-size: 16px;
   margin: 0 0 8px;
@@ -661,7 +662,7 @@
 
 .planner .place:has(input:focus),
 .planner .find:focus-within,
-#profile[aria-expanded="true"] {
+:is(#profile, #type)[aria-expanded="true"] {
   border-color: #00645c;
   background: #f2fbf7;
   box-shadow:
@@ -698,7 +699,7 @@
 .planner dialog .pick:hover {
   background: #f0f8f5;
 }
-.planner #profile,
+.planner :is(#profile, #type),
 .planner .find,
 .planner dialog .pick,
 .planner .return-state,
@@ -711,7 +712,7 @@
   min-height: 50px;
   text-align: left;
 }
-.planner #profile,
+.planner :is(#profile, #type),
 .planner .find {
   width: 100%;
   background: white;
@@ -719,18 +720,18 @@
   border-radius: 14px;
   padding: 10px 14px;
 }
-.planner #profile {
+.planner :is(#profile, #type) {
   height: 54px;
   margin-bottom: 14px;
 }
-.planner #profile svg,
+.planner :is(#profile, #type) svg,
 .planner .find svg {
   color: var(--brand);
 }
-#profile svg:last-child {
+:is(#profile, #type) svg:last-child {
   margin-left: auto;
 }
-#profile[aria-expanded="true"] svg:last-child {
+:is(#profile, #type)[aria-expanded="true"] svg:last-child {
   transform: rotate(180deg);
 }
 .planner .find input {
@@ -746,7 +747,7 @@
 .planner .find input::placeholder {
   color: #526970;
 }
-.planner dialog:is(.profile-list, .regions) {
+.planner dialog:is(.profile-list, .regions, .obstacle-list) {
   box-shadow: 0 10px 42px #052d3638;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -767,11 +768,11 @@
 .planner dialog.profile-list::backdrop {
   background: transparent;
 }
-.planner dialog.regions {
+.planner dialog:is(.regions, .obstacle-list) {
   width: min(calc(100vw - 32px), 448px);
   padding: 20px 24px;
 }
-.planner dialog.regions::backdrop {
+.planner dialog:is(.regions, .obstacle-list)::backdrop {
   backdrop-filter: blur(2px);
 }
 .planner dialog .pick {
@@ -852,8 +853,7 @@
   overflow: auto;
   margin-top: 12px;
   padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: #68a99e #eff5f3;
+
   overscroll-behavior: contain;
 }
 .planner .choices .pick {
@@ -879,10 +879,10 @@
     height: 1px;
     overflow: hidden;
   }
-  .planner #profile {
+  .planner :is(#profile, #type) {
     margin-bottom: 9px;
   }
-  .planner dialog:is(.profile-list, .regions) {
+  .planner dialog:is(.profile-list, .regions, .obstacle-list) {
     position: fixed;
     inset: auto 0 0;
     margin: 0;
@@ -896,7 +896,7 @@
     background: #052e32a6;
     backdrop-filter: blur(2px);
   }
-  .planner dialog:is(.profile-list, .regions)::before {
+  .planner dialog:is(.profile-list, .regions, .obstacle-list)::before {
     content: "";
     display: block;
     width: 42px;
@@ -1030,5 +1030,135 @@
   }
   .suggestions strong {
     font-size: 15px;
+  }
+}
+
+.planner #type {
+  height: auto;
+  min-height: 54px;
+  margin: 6px 0;
+  white-space: normal;
+}
+.obstacle-control {
+  margin-top: 16px;
+}
+.planner dialog:is(.regions, .obstacle-list)[open],
+.region-search {
+  display: flex;
+  flex-direction: column;
+}
+.planner
+  dialog:is(.regions, .obstacle-list)[open]
+  > :not(.region-search, .picker-options),
+.region-search > :not(.choices) {
+  flex: none;
+}
+.region-search {
+  min-height: 165px;
+}
+.planner .regions .choices {
+  min-height: 64px;
+  max-height: min(325px, 40dvh);
+}
+.planner .regions .choices h3 {
+  font-size: 14px;
+  margin: 4px 6px;
+  color: #426563;
+}
+.planner .matches {
+  margin: 6px 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e1eeea;
+}
+.planner .matches button {
+  font-size: 14px;
+  padding: 7px 11px;
+  background: #eef8f5;
+  border-radius: 12px;
+  min-height: 40px;
+}
+.planner .regions small:empty {
+  display: none;
+}
+.planner .obstacle-list .find {
+  margin: 14px 0 10px;
+}
+.obstacle-list .picker-options {
+  overflow: auto;
+  max-height: min(420px, 55dvh);
+  padding-right: 5px;
+  overscroll-behavior: contain;
+}
+.planner .obstacle-list .pick > svg {
+  color: var(--brand);
+  background: #eef7f4;
+  border-radius: 10px;
+  padding: 7px;
+  width: 35px;
+  height: 35px;
+}
+.planner .obstacle-list .pick[aria-pressed="true"] > svg {
+  background: var(--brand);
+  color: white;
+}
+.planner :is(.choices, .picker-options, dialog) {
+  scrollbar-width: thin;
+  scrollbar-color: #47978b #edf6f4;
+}
+@supports selector(::-webkit-scrollbar) {
+  .planner :is(.choices, .picker-options, dialog) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .planner :is(.choices, .picker-options, dialog)::-webkit-scrollbar {
+    width: 8px;
+  }
+  .planner :is(.choices, .picker-options, dialog)::-webkit-scrollbar-track {
+    background: #edf6f4;
+    border-radius: 10px;
+  }
+  .planner :is(.choices, .picker-options, dialog)::-webkit-scrollbar-thumb {
+    background: #529d90;
+    border-radius: 10px;
+    min-height: 32px;
+  }
+  .planner
+    :is(.choices, .picker-options, dialog)::-webkit-scrollbar-thumb:hover {
+    background: #00645c;
+  }
+}
+@media (max-height: 700px) {
+  .planner .regions .location-button {
+    margin: 8px 0;
+    min-height: 44px;
+  }
+  .planner dialog.regions label {
+    margin: 4px 0;
+  }
+  .planner .regions .choices {
+    margin-top: 6px;
+  }
+  .planner .regions .matches {
+    margin: 0 0 4px;
+    padding-bottom: 4px;
+  }
+  .planner .regions .go {
+    min-height: 44px;
+    height: auto;
+    margin-top: 6px;
+  }
+  .planner .regions small {
+    font-size: 12px;
+    margin-top: 4px;
+  }
+}
+@media (max-height: 540px) {
+  .planner dialog:is(.regions, .obstacle-list)[open] {
+    display: block;
+  }
+  .planner .regions .choices,
+  .obstacle-list .picker-options {
+    max-height: none;
+    overflow: visible;
   }
 }

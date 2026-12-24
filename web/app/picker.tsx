@@ -10,7 +10,29 @@ const symbols = {
   "Deficiência visual": "eye",
   "Carrinho de bebê": "baby",
 } as const;
-const names = Object.keys(mobility.profiles) as (keyof typeof symbols)[];
+
+const obstacles = [...mobility.types, "Calçada bloqueada", "Obra na via"];
+const icons: Record<string, React.ComponentProps<typeof Icon>["name"]> = {
+  ...symbols,
+  Escada: "stairs",
+  "Rampa danificada": "ramp",
+  "Travessia sem rampa": "crossing",
+  "Subida íngreme": "slope",
+  "Calçada estreita": "narrow",
+  Buraco: "hole",
+  "Piso irregular": "floor",
+  "Falta de piso tátil": "tactile",
+  "Travessia sem sinal sonoro": "quiet",
+  Ladeira: "hill",
+  "Calçada bloqueada": "blocked",
+  "Obra na via": "works",
+};
+const normalize = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 export function moveChoice(event: KeyboardEvent<HTMLElement>) {
   const buttons = Array.from(
@@ -58,11 +80,13 @@ export function outside(e: React.MouseEvent<HTMLDialogElement>) {
   )
     e.currentTarget.close();
 }
-export default function ProfilePicker({
+export default function Picker({
+  obstacle = false,
   value,
   onChange,
   disabled,
 }: {
+  obstacle?: boolean;
   value: string;
   onChange: (v: string) => void;
   disabled: boolean;
@@ -70,6 +94,12 @@ export default function ProfilePicker({
   const trigger = useRef<HTMLButtonElement>(null),
     modal = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const label = obstacle ? "Tipo de obstáculo" : "Como você se desloca?";
+  const id = obstacle ? "type" : "profile";
+  const names = obstacle
+    ? obstacles.filter((n) => normalize(n).includes(normalize(query)))
+    : Object.keys(mobility.profiles);
   function show() {
     const d = modal.current!,
       r = trigger.current!.getBoundingClientRect();
@@ -85,37 +115,42 @@ export default function ProfilePicker({
           : Math.max(8, innerHeight - height - 8);
     d.style.setProperty("--position", top + "px");
     setOpen(true);
-    d.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({
-      preventScroll: true,
-    });
+    const selected = d.querySelector<HTMLButtonElement>(
+      '[aria-pressed="true"]',
+    );
+    selected?.focus({ preventScroll: true });
+    selected?.scrollIntoView({ block: "nearest" });
   }
   return (
-    <div className="profile-control">
-      <label htmlFor="profile">Como você se desloca?</label>
+    <div className={obstacle ? "obstacle-control" : "profile-control"}>
+      <label htmlFor={id}>{label}</label>
       <button
         type="button"
-        id="profile"
+        id={id}
         disabled={disabled}
         ref={trigger}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={"Como você se desloca? " + value}
+        aria-label={label + " " + value}
         onClick={show}
       >
-        <Icon name={symbols[value as keyof typeof symbols]} />
+        <Icon name={icons[value] ?? "alert"} />
         {value}
         <Icon name="down" />
       </button>
       <dialog
-        className="profile-list"
-        aria-label="Como você se desloca?"
+        className={obstacle ? "obstacle-list" : "profile-list"}
+        aria-label={label}
         ref={modal}
         onKeyDown={moveChoice}
         onClick={outside}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          setQuery("");
+        }}
       >
         <div className="between">
-          <h2>Como você se desloca?</h2>
+          <h2>{label}</h2>
           <button
             aria-label="Fechar"
             className="dismiss"
@@ -124,22 +159,48 @@ export default function ProfilePicker({
             <Icon name="close" />
           </button>
         </div>
-        {names.map((name) => (
-          <button
-            type="button"
-            key={name}
-            className="pick"
-            aria-pressed={name === value}
-            onClick={() => {
-              if (value !== name) onChange(name);
-              modal.current?.close();
-            }}
-          >
-            <Icon name={symbols[name]} />
-            {name}
-            <Tick active={value === name} />
-          </button>
-        ))}
+        {obstacle && (
+          <div className="find">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Pesquisar obstáculo"
+              placeholder="Pesquisar obstáculo"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                const list = modal.current?.querySelector(".picker-options");
+                if (list) list.scrollTop = 0;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && names.length === 1) {
+                  e.preventDefault();
+                  onChange(names[0]);
+                  modal.current?.close();
+                }
+              }}
+            />
+          </div>
+        )}
+        <div className="picker-options">
+          {!names.length && <p role="status">Nenhum obstáculo encontrado.</p>}
+          {names.map((name) => (
+            <button
+              type="button"
+              key={name}
+              className="pick"
+              aria-pressed={name === value}
+              onClick={() => {
+                if (value !== name) onChange(name);
+                modal.current?.close();
+              }}
+            >
+              <Icon name={icons[name] ?? "alert"} />
+              {name}
+              <Tick active={value === name} />
+            </button>
+          ))}
+        </div>
       </dialog>
     </div>
   );
