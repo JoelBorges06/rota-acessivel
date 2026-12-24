@@ -1,4 +1,4 @@
-const { samples, rank, distanceToSegment } = require("./routing");
+const { samples, rank, distanceToSegment, locate } = require("./routing");
 
 // A via point can make the router snap an endpoint to a different street.
 // Never accept a detour that skips the original start or finish.
@@ -10,14 +10,19 @@ function sameEnds(path, original) {
 }
 
 // Try both sides of the worst stretch, then wider parallel streets.
-function waypoints(route) {
+function waypoints(route, obstacle) {
   const profile = samples(route.path);
   if (!profile) return [];
   const { points } = profile;
   const last = points.length - 1;
-  const peak = route.terrain
-    ? Math.round((route.terrain.start + route.terrain.end) / 2)
-    : Math.round(last / 2);
+  const peak = obstacle
+    ? Math.min(
+        last,
+        Math.round(locate(route.path, obstacle.p).at / profile.step),
+      )
+    : route.terrain
+      ? Math.round((route.terrain.start + route.terrain.end) / 2)
+      : Math.round(last / 2);
   const near = Math.max(85, Math.min(300, route.m * 0.12));
   const result = [];
   for (const [index, offset] of [
@@ -41,26 +46,34 @@ function waypoints(route) {
   return result;
 }
 
+function needsDetour(best, limit, preferences) {
+  if (limit !== null && (!Number.isFinite(limit) || limit < 0)) return false;
+  if (!best) return limit !== null;
+  const terrain = best.route.terrain;
+  return (
+    best.priority.length > 0 ||
+    (preferences.includes("Ladeira") && terrain?.peak >= 3) ||
+    (preferences.includes("Subida íngreme") && terrain?.climb > 8)
+  );
+}
 async function detours(routes, limit, records, preferences, signal, check) {
   const extra = [];
   let partial = false;
   const result = () => ({ extra, partial });
-  if (
-    !Number.isFinite(limit) ||
-    limit < 0 ||
-    rank(routes, records, preferences, limit).length
-  )
-    return result();
-  const base = [...routes].sort(
-    (a, b) =>
-      (a.terrain?.peak ?? Infinity) - (b.terrain?.peak ?? Infinity) ||
-      a.m - b.m,
-  )[0];
+  const best = rank(routes, records, preferences, limit)[0];
+  if (!needsDetour(best, limit, preferences)) return result();
+  const base =
+    best?.route ??
+    [...routes].sort(
+      (a, b) =>
+        (a.terrain?.peak ?? Infinity) - (b.terrain?.peak ?? Infinity) ||
+        a.m - b.m,
+    )[0];
   if (!base) return result();
   const seen = new Set(routes.map((r) => JSON.stringify(r.path)));
   const budget = AbortSignal.timeout(22000);
   const combined = AbortSignal.any([signal, budget]);
-  const candidates = waypoints(base);
+  const candidates = waypoints(base, best?.priority[0]);
   for (const [index, point] of candidates.entries()) {
     signal.throwIfAborted();
     try {
@@ -83,10 +96,12 @@ async function detours(routes, limit, records, preferences, signal, check) {
     }
     if (
       index % 2 === 1 &&
-      rank(extra, records, preferences, limit).some((r) => !r.priority.length)
+      rank(extra, records, preferences, limit).some(
+        (r) => !needsDetour(r, limit, preferences),
+      )
     )
       break;
   }
   return result();
 }
-module.exports = { detours };
+module.exports = { detours, needsDetour };

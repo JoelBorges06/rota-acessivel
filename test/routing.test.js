@@ -548,3 +548,54 @@ test("nome exato vem antes de correspondência parcial mais próxima na mesma ci
     [exact, near],
   );
 });
+
+test("Trechos sem relatos combinam áreas sobrepostas sem tratar a rota como livre", () => {
+  const { unreported } = require("../src/coverage");
+  const path = [
+    [0, 0],
+    [0, 0.002],
+  ];
+  const all = unreported(path, []);
+  assert.equal(all.length, 1);
+  const gaps = unreported(path, [
+    { p: [0, 0.001] },
+    { p: [0, 0.0011] },
+    { p: [1, 1] },
+  ]);
+  assert.equal(gaps.length, 2);
+  assert.equal(Math.round(gaps[0][1]), 86);
+  assert.equal(Math.round(gaps[1][0]), 147);
+  assert.equal(gaps[1][1], all[0][1]);
+});
+test("Alterar barreiras dispara desvios mesmo sem teto de inclinação", async () => {
+  const record = { type: "Escada", p: [-23.555, -46.66] };
+  const signal = new AbortController().signal;
+  const check = async (via) => [
+    { ...hillRoute, path: [hillRoute.path[0], via, hillRoute.path[1]] },
+  ];
+  assert.equal(
+    (await detours([hillRoute], null, [record], [], signal, check)).extra
+      .length,
+    0,
+  );
+  const { extra } = await detours(
+    [hillRoute],
+    null,
+    [record],
+    ["Escada"],
+    signal,
+    check,
+  );
+  assert.ok(extra.length >= 2);
+  assert.equal(
+    rank([hillRoute, ...extra], [record], ["Escada"])[0].priority.length,
+    0,
+  );
+});
+test("Preferir plano busca desvio sem relaxar limite explícito", () => {
+  const { needsDetour } = require("../src/detours");
+  const [result] = rank([hillRoute], [], []);
+  assert.equal(needsDetour(result, null, ["Ladeira"]), true);
+  assert.equal(needsDetour(result, 12, []), false);
+  assert.equal(needsDetour(undefined, 3, []), true);
+});

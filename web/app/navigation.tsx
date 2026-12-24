@@ -16,12 +16,14 @@ export default function Navigation({
   map,
   route,
   items,
+  checking,
   reroute,
   following,
 }: {
   map: ml.Map;
   route: Route;
   items: Obstacle[];
+  checking: boolean;
   reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
   following: { current: boolean };
 }) {
@@ -320,8 +322,13 @@ export default function Navigation({
   return (
     <section className="nav-panel" aria-label="Navegação">
       {!active && (
-        <button className="primary" onClick={start}>
-          Iniciar navegação
+        <button
+          className="primary"
+          disabled={checking}
+          aria-describedby="access-report"
+          onClick={start}
+        >
+          {checking ? "Verificando rota…" : "Iniciar navegação"}
         </button>
       )}
       {notice && <div role="status">{notice}</div>}

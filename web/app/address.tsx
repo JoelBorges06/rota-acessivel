@@ -1,3 +1,4 @@
+import { useGpsCheck } from "./gps-check";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
 
@@ -169,6 +170,7 @@ export default function Address({
   const [text, setText] = useState("");
   const namedPoint = useRef<Point | null>(null);
   const approximate = useRef(false);
+  const gps = useGpsCheck();
   const gpsPoint = useRef<Point | null>(null);
   const [lookup, setLookup] = useState<"idle" | "found" | "missing">("idle");
   useLayoutEffect(() => {
@@ -285,16 +287,22 @@ export default function Address({
     position().then(
       (coords) => {
         if (n !== seq.current) return;
-        const { latitude, longitude, accuracy } = coords;
-        setText("");
-        gpsPoint.current = selectedPoint([latitude, longitude]);
         setLoading(false);
-        setMessage(
-          "Precisão estimada de " +
-            Math.ceil(accuracy) +
-            " m. Confira o ponto A no mapa.",
-        );
-        latestChoose.current(gpsPoint.current);
+        setMessage("");
+        gps.check(coords, (p, adjusted) => {
+          if (n !== seq.current) return;
+          setText("");
+          gpsPoint.current = selectedPoint(p);
+          setLoading(false);
+          setMessage(
+            adjusted
+              ? "Ponto ajustado manualmente."
+              : "Precisão estimada de " +
+                  Math.ceil(coords.accuracy) +
+                  " m. Confira o ponto A no mapa.",
+          );
+          latestChoose.current(gpsPoint.current);
+        });
       },
       (error) => fail(error?.code),
     );
@@ -386,6 +394,7 @@ export default function Address({
   }
   return (
     <>
+      {gps.dialog}
       <form
         onClick={(e) => {
           if (!(e.target as Element).closest("button, input, label"))

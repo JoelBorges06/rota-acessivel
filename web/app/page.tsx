@@ -1,9 +1,11 @@
 "use client";
 import dynamic from "next/dynamic";
+import { Reading, Assessment } from "./access";
+import "./access.css";
 import Regions from "./regions";
 import { brazil, type Area } from "./location";
 import { measure } from "./elevation";
-import { detours, type SearchResult } from "../../src/detours";
+import { detours, needsDetour, type SearchResult } from "../../src/detours";
 import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
@@ -186,11 +188,11 @@ async function walkingRoutes(
     }),
   );
 }
-function findFlatter(
+function findAlternatives(
   origin: Point,
   destination: Point,
   routes: Route[],
-  limit: number,
+  limit: number | null,
   items: Obstacle[],
   avoid: string[],
   signal: AbortSignal,
@@ -274,27 +276,38 @@ export default function Page() {
     return () => controller.abort();
   }, [routes, attempt, settled]);
   const [search, setSearch] = useState<
-    SearchResult & { routes: Route[]; limit: number }
+    SearchResult & {
+      routes: Route[];
+      limit: number | null;
+      avoid: string[];
+      items: Obstacle[];
+    }
   >();
   const searched =
-    search?.routes === routes && search.limit === maxGrade ? search : undefined;
+    search?.routes === routes &&
+    search.limit === maxGrade &&
+    search.items === items &&
+    search.avoid === avoid
+      ? search
+      : undefined;
   const searching =
-    !!grid &&
+    hasRoutes &&
+    settled &&
+    !busy &&
     !searched &&
     !demo &&
     !loading &&
     !invalid &&
-    maxGrade !== null &&
-    !rank(measured, items, avoid, maxGrade).length;
+    needsDetour(rank(measured, items, avoid, maxGrade)[0], maxGrade, avoid);
   const [start, end] = points;
   const samePoint =
     !!start && !!end && start[0] === end[0] && start[1] === end[1];
   useEffect(() => {
-    if (!searching || !start || !end || maxGrade === null) return;
+    if (!searching || !start || !end) return;
     const controller = new AbortController();
     // Avoid launching a search for every digit as the user types.
     const timer = setTimeout(() => {
-      findFlatter(
+      findAlternatives(
         start,
         end,
         measured,
@@ -306,7 +319,7 @@ export default function Page() {
         .catch(() => ({ extra: [], partial: true }))
         .then((result) => {
           if (controller.signal.aborted) return;
-          setSearch({ ...result, routes, limit: maxGrade });
+          setSearch({ ...result, routes, limit: maxGrade, items, avoid });
           select(0);
         });
     }, 450);
@@ -561,7 +574,7 @@ export default function Page() {
         : await measure(options, signal).catch(() => undefined);
     const alternatives =
       data && maxGrade !== null
-        ? await findFlatter(
+        ? await findAlternatives(
             origin,
             destination,
             data.measured,
@@ -583,7 +596,13 @@ export default function Page() {
         ).length);
     if (maxGrade !== null) {
       if (alternatives)
-        setSearch({ ...alternatives, routes: options, limit: maxGrade });
+        setSearch({
+          ...alternatives,
+          routes: options,
+          limit: maxGrade,
+          items,
+          avoid,
+        });
       setAnalysis({ routes: options, data });
       if (blocked) {
         setCollapsed(false);
@@ -671,6 +690,7 @@ export default function Page() {
             Rota<span>Acessível</span>
           </span>
         </h1>
+        <Reading />
         <Regions
           region={region}
           hasTrip={points.some(Boolean) || adding}
@@ -879,6 +899,17 @@ export default function Page() {
             ? "Origem e destino são o mesmo ponto. Altere um endereço ou limpe um dos campos para marcar outro ponto no mapa."
             : msg}
         </div>
+        {searching && maxGrade === null && (
+          <p role="status">Buscando alternativas para suas preferências…</p>
+        )}
+        {searched?.partial && maxGrade === null && (
+          <p role="status">
+            Busca de alternativas incompleta. Confira os trajetos disponíveis.
+          </p>
+        )}
+        {current && (
+          <Assessment result={current} settled={settled} gap={!!gaps.length} />
+        )}
         {hasRoutes && maxGrade !== null && !invalid && (
           <p className="grade-result" role="status">
             {!settled
@@ -908,13 +939,6 @@ export default function Page() {
             Obras e bloqueios sempre contam. A elevação ajuda a comparar rotas
             com o mesmo número de barreiras prioritárias.
           </small>
-        )}
-        {ranked.length > 0 && (
-          <p role="status" className="text-sm mb-2 font-medium">
-            {ranked[0].priority.length
-              ? "Todas as opções têm barreiras prioritárias registradas. Confira os alertas."
-              : "Primeira opção sem barreiras prioritárias registradas. Pode haver obstáculos sem relato."}
-          </p>
         )}
         {hasRoutes && (
           <div role="status" className="text-sm mb-2">
@@ -957,7 +981,7 @@ export default function Page() {
             </strong>
             {v.route.detour && (
               <small className="font-semibold text-teal-800">
-                Desvio dentro do limite
+                Desvio alternativo
                 {v.route.m > shortest
                   ? " · +" +
                     (v.route.m - shortest) +
@@ -1233,6 +1257,7 @@ export default function Page() {
         )}
       </aside>
       <MapView
+        checking={!settled || searching}
         region={region}
         points={points}
         items={draft ? [...items, { type, p: draft }] : items}

@@ -1,3 +1,4 @@
+import { useGpsCheck } from "./gps-check";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { brazil, position, type Area } from "./location";
 import states from "./estados.json";
@@ -143,39 +144,44 @@ export default function Regions({
     const next = area(id, cities);
     if (next) apply(id, next);
   }
+  const gpsCheck = useGpsCheck();
   async function gps(list: City[], restoring = false) {
     const n = ++request.current;
     setNotice("Localizando…");
     setPending(true);
     try {
-      const { latitude, longitude } = await position();
+      const coords = await position();
       if (n !== request.current) return;
-      let nearest: City | undefined,
-        min = Infinity;
-      for (const c of list) {
-        const d = Math.hypot(
-          c[3] - latitude,
-          (c[4] - longitude) * Math.cos((latitude * Math.PI) / 180),
-        );
-        if (d < min) {
-          min = d;
-          nearest = c;
-        }
-      }
       setNotice("");
-      apply(
-        "gps",
-        {
-          name:
-            nearest && min < 0.45
-              ? "Perto de " + label(nearest)
-              : "Minha localização",
-          center: [latitude, longitude],
-          zoom: 15,
-          gps: true,
-        },
-        restoring,
-      );
+      gpsCheck.check(coords, ([latitude, longitude]) => {
+        if (n !== request.current) return;
+        let nearest: City | undefined,
+          min = Infinity;
+        for (const c of list) {
+          const d = Math.hypot(
+            c[3] - latitude,
+            (c[4] - longitude) * Math.cos((latitude * Math.PI) / 180),
+          );
+          if (d < min) {
+            min = d;
+            nearest = c;
+          }
+        }
+        setNotice("");
+        apply(
+          "gps",
+          {
+            name:
+              nearest && min < 0.45
+                ? "Perto de " + label(nearest)
+                : "Minha localização",
+            center: [latitude, longitude],
+            zoom: 15,
+            gps: true,
+          },
+          restoring,
+        );
+      });
     } catch {
       if (n === request.current) {
         setNotice(
@@ -282,6 +288,7 @@ export default function Regions({
   }, [uf, term, cities, recent]);
   return (
     <>
+      {gpsCheck.dialog}
       <button
         className="region"
         disabled={disabled}

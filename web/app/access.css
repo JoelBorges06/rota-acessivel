@@ -1,0 +1,289 @@
+.planner header .reading {
+  border: 1px solid #ffffff88;
+  border-radius: 50%;
+  width: 44px;
+  flex: none;
+  font-size: 17px;
+  padding: 0;
+  justify-content: center;
+}
+.planner dialog:is(.reader, .gps-check) {
+  width: min(440px, 96vw);
+  padding: 18px 20px;
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+}
+.planner dialog:is(.reader, .gps-check)::backdrop {
+  backdrop-filter: blur(2px);
+}
+.planner .read-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 8px 0;
+  color: #103538;
+}
+.read-toggle span {
+  font-size: 14px;
+  color: #425e61;
+}
+.planner .read-toggle[aria-pressed="true"] {
+  background: #e5f7f1;
+  border-color: var(--brand);
+}
+.check-map {
+  height: clamp(170px, 34dvh, 320px);
+  border-radius: 14px;
+  background: #e2f2ed;
+  overflow: hidden;
+}
+.planner .check-map button {
+  padding: 0;
+  min-height: 0;
+  border-radius: 0;
+}
+.planner .check-map .maplibregl-ctrl-attrib-button {
+  background: transparent;
+  border: 0;
+}
+.gps-check .nudges {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.planner .nudges button {
+  flex: 1;
+  min-width: 42px;
+  padding: 5px;
+  font-size: 20px;
+}
+.planner .nudges button:last-child {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.assessment {
+  margin: 8px 0 14px;
+  padding: 14px 16px;
+  border: 1px solid #beded7;
+  background: #f2faf8;
+  border-radius: 16px;
+  color: #103538;
+  line-height: 1.45;
+  font-size: 15px;
+}
+.assessment h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #005b54;
+  margin: 0 0 8px;
+}
+.assessment strong {
+  display: block;
+  font-weight: 650;
+}
+.assessment p {
+  margin: 3px 0;
+}
+.assessment details {
+  border-top: 1px solid #beded7;
+  margin-top: 9px;
+}
+.assessment summary {
+  padding: 11px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.assessment ul {
+  max-height: 150px;
+  overflow: auto;
+  margin-block: 8px;
+}
+.assessment small {
+  color: #664308;
+}
+.planner :is(button, input, summary, a):focus-visible {
+  outline: 3px solid #bd4b00;
+  outline-offset: 1px;
+}
+.planner header > button:focus-visible {
+  outline-color: var(--lime);
+}
+.planner .mapbox .maplibregl-canvas:focus-visible {
+  outline-offset: -4px;
+}
+@media (max-width: 899px) {
+  .planner header .reading {
+    width: 38px;
+    min-height: 38px;
+  }
+  .planner .region {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .planner header .help {
+    flex: none;
+  }
+}
+@media (max-width: 420px) {
+  .planner header h1 span {
+    display: none;
+  }
+}
+.large-mode
+  .planner
+  :is(
+    aside,
+    dialog,
+    .nav-panel,
+    .report,
+    .slope-key,
+    .prefs,
+    .region,
+    .help,
+    .reading
+  )
+  :is(p, span, li, label, button, summary, small, strong, div, input, h3, a),
+.large-mode
+  .planner
+  :is(aside, dialog, .nav-panel, .report, .slope-key, .region, .help) {
+  font-size: 19px !important;
+  line-height: 1.4;
+}
+.large-mode .planner :is(h2, dialog h2) {
+  font-size: 25px !important;
+}
+.large-mode
+  .planner
+  :is(
+    .go,
+    .prefs,
+    #profile,
+    .location-button,
+    .route-choice,
+    .place input,
+    .reader button
+  ) {
+  height: auto;
+  min-height: 48px;
+}
+.large-mode .planner :is(.prefs small, .pick, .location-button, .go) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.large-mode .planner .guide-content {
+  min-height: 0;
+}
+.large-mode .planner .regions[open] {
+  display: block;
+}
+.large-mode .planner .regions .choices {
+  max-height: none;
+  overflow: visible;
+}
+.large-mode .planner .slope-key {
+  flex-wrap: wrap;
+}
+.large-mode .planner .region span {
+  min-width: 0;
+}
+.contrast-mode
+  .planner
+  :is(
+    header,
+    aside,
+    dialog,
+    .nav-panel,
+    .slope-key,
+    .report,
+    .assessment,
+    .guide-grade,
+    .read-toggle,
+    .prefs,
+    .find,
+    .place,
+    .suggestions,
+    .route-choice,
+    .grade-limit,
+    .card,
+    .recent-city,
+    .filled-address,
+    .pin,
+    .guide-steps svg,
+    .picker-options svg,
+    .abbr,
+    .tick,
+    .matches button,
+    .guide-content,
+    .location-button,
+    .swap,
+    .grip,
+    .suggestions i
+  ),
+.contrast-mode
+  .planner
+  :is(aside, header, dialog, .nav-panel)
+  :is(button, input, select, summary, fieldset, details):not(
+    .maplibregl-map *
+  ) {
+  background: #071821 !important;
+  color: #fff !important;
+  border-color: #c3e1e4 !important;
+}
+.contrast-mode
+  .planner
+  :is(aside, header, dialog, .nav-panel, .slope-key)
+  :is(p, label, small, span, strong, h1, h2, h3, div, svg, a, li, b):not(
+    .maplibregl-map *
+  ) {
+  color: #fff !important;
+}
+.contrast-mode
+  .planner
+  :is(aside, header, dialog, .nav-panel)
+  :is(
+    button[aria-pressed="true"],
+    .go:not(:disabled),
+    .primary:not(:disabled),
+    .pick[aria-pressed="true"],
+    button[aria-selected="true"],
+    button:hover
+  ) {
+  background: #005747 !important;
+  outline: 2px solid #e4ff65;
+  outline-offset: -2px;
+}
+.contrast-mode .planner input::placeholder {
+  color: #d7e5ed !important;
+}
+.contrast-mode .planner :focus-visible {
+  outline: 3px solid #ffda27 !important;
+  outline-offset: -3px !important;
+}
+.contrast-mode .planner button:disabled {
+  opacity: 0.76;
+}
+.contrast-mode .planner dialog::backdrop {
+  background: #000b;
+}
+.contrast-mode .planner header {
+  background-image: none !important;
+}
+@media (max-width: 480px) {
+  .large-mode .planner header h1 span {
+    display: none;
+  }
+  .large-mode .planner .guide-grade ul {
+    grid-template-columns: 1fr;
+  }
+  .large-mode .planner .report {
+    font-size: 16px !important;
+  }
+  .large-mode .planner .read-toggle {
+    flex-wrap: wrap;
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { streetStyle } from "./map-style";
 import ml from "maplibre-gl";
 import Navigation from "./navigation";
 import { slopeSegments } from "../../src/routing";
@@ -18,6 +19,7 @@ type Props = {
   alerts: Obstacle[];
   route?: Route;
   adding: boolean;
+  checking: boolean;
   reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
   session: number;
   onPick: (p: Point) => void;
@@ -32,6 +34,7 @@ export default function MapView({
   route,
   onPick,
   adding,
+  checking,
   reroute,
   session,
 }: Props) {
@@ -47,27 +50,7 @@ export default function MapView({
     try {
       m = new ml.Map({
         container: container.current,
-        style: {
-          version: 8,
-          sources: {
-            osm: {
-              type: "raster",
-              tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-              tileSize: 256,
-              maxzoom: 19,
-              attribution:
-                '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-            },
-          },
-          layers: [
-            {
-              id: "streets",
-              type: "raster",
-              source: "osm",
-              paint: { "raster-saturation": -0.42, "raster-contrast": -0.05 },
-            },
-          ],
-        },
+        style: streetStyle(),
         center: ll(brazil.center),
         zoom: 3,
       });
@@ -305,6 +288,7 @@ export default function MapView({
       />
       {map && route && !error && (
         <Navigation
+          checking={checking}
           key={session}
           map={map}
           route={route}
