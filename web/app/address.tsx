@@ -82,7 +82,14 @@ async function findPlaces(
   return Response.json(places);
 }
 
-function readHistory(key: string): Place[] {
+// Only deliberate selections enter history, never positions from automatic rerouting.
+const selections = new WeakMap<Point, number>();
+export function selectedPoint(point: Point) {
+  selections.set(point, Date.now());
+  return point;
+}
+type Recent = Place & { selectedAt?: number; approximate?: boolean };
+function readHistory(key: string): Recent[] {
   try {
     const data = JSON.parse(localStorage.getItem(key) || "[]");
     if (!Array.isArray(data)) return [];
@@ -104,14 +111,32 @@ function readHistory(key: string): Place[] {
     return [];
   }
 }
-function saveHistory(key: string, places: Place[]) {
+function saveHistory(key: string, places: Recent[]) {
   try {
     if (places.length) localStorage.setItem(key, JSON.stringify(places));
     else localStorage.removeItem(key);
   } catch {}
 }
 function sameAddress(a: Place, b: Place) {
-  return a.point[0] === b.point[0] && a.point[1] === b.point[1];
+  return (
+    (a.point[0] === b.point[0] && a.point[1] === b.point[1]) ||
+    (a.label === b.label &&
+      Math.hypot(a.point[0] - b.point[0], a.point[1] - b.point[1]) < 0.0001)
+  );
+}
+function remember(key: string, place: Recent, selectedAt = Date.now()) {
+  const list = readHistory(key);
+  if (
+    list.some((p) => sameAddress(p, place) && (p.selectedAt ?? 0) > selectedAt)
+  )
+    return;
+  const next = [
+    { ...place, selectedAt },
+    ...list.filter((p) => !sameAddress(p, place)),
+  ]
+    .sort((a, b) => (b.selectedAt ?? 0) - (a.selectedAt ?? 0))
+    .slice(0, 5);
+  saveHistory(key, next);
 }
 export default function Address({
   account,
@@ -129,7 +154,7 @@ export default function Address({
   choose: (point: Point | null) => void;
 }) {
   const historyKey = "rota-addresses-v1:" + (account || "local");
-  const [recent, setRecent] = useState<Place[]>([]);
+  const [recent, setRecent] = useState<Recent[]>([]);
   const recentPanel = useRef<HTMLElement>(null);
   function showHistory() {
     if (!disabled && !loading && !results.length && (point || !text.trim()))
@@ -143,27 +168,42 @@ export default function Address({
   }
   const [text, setText] = useState("");
   const namedPoint = useRef<Point | null>(null);
+  const approximate = useRef(false);
   const gpsPoint = useRef<Point | null>(null);
   const [lookup, setLookup] = useState<"idle" | "found" | "missing">("idle");
   useLayoutEffect(() => {
-    setLookup("idle");
+    setLookup(
+      point && point === namedPoint.current && approximate.current
+        ? "found"
+        : "idle",
+    );
     if (!point || point === namedPoint.current) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 10000);
     let current = true;
     const start = window.setTimeout(() => {
       addressAt(point, controller.signal)
-        .catch(() => "")
-        .then((label) => {
+        .catch(() => null)
+        .then((place) => {
           window.clearTimeout(timeout);
           if (!current) return;
           setText(
-            label ||
+            place?.label ||
               (point === gpsPoint.current
                 ? "Minha localização"
                 : "Ponto marcado no mapa"),
           );
-          setLookup(label ? "found" : "missing");
+          setLookup(place ? "found" : "missing");
+          const selectedAt = selections.get(point);
+          if (
+            place &&
+            selectedAt !== undefined &&
+            currentKey.current === historyKey
+          ) {
+            remember(historyKey, { ...place, approximate: true }, selectedAt);
+            selections.delete(point);
+            window.dispatchEvent(new Event("rota-address-saved"));
+          }
         });
     }, 150);
     return () => {
@@ -178,6 +218,17 @@ export default function Address({
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    function refresh() {
+      if (
+        recentPanel.current ||
+        (document.activeElement === input.current && !input.current?.value)
+      )
+        setRecent(readHistory(historyKey));
+    }
+    window.addEventListener("rota-address-saved", refresh);
+    return () => window.removeEventListener("rota-address-saved", refresh);
+  }, [historyKey]);
   const timer = useRef<number | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
   function cancelSearch() {
@@ -188,9 +239,11 @@ export default function Address({
   const searching = useRef(false);
   const seq = useRef(0);
   const latestChoose = useRef(choose);
+  const currentKey = useRef(historyKey);
   useLayoutEffect(() => {
     latestChoose.current = choose;
-  }, [choose]);
+    currentKey.current = historyKey;
+  }, [choose, historyKey]);
   useLayoutEffect(() => {
     setLoading(false);
     setMessage("");
@@ -234,7 +287,7 @@ export default function Address({
         if (n !== seq.current) return;
         const { latitude, longitude, accuracy } = coords;
         setText("");
-        gpsPoint.current = [latitude, longitude];
+        gpsPoint.current = selectedPoint([latitude, longitude]);
         setLoading(false);
         setMessage(
           "Precisão estimada de " +
@@ -273,17 +326,12 @@ export default function Address({
     setResults([]);
     setMessage("");
   }
-  function selectPlace(place: Place) {
+  function selectPlace(place: Recent) {
     // Return keyboard focus before edit closes the history panel.
     if (recentPanel.current?.contains(document.activeElement))
       input.current?.focus({ preventScroll: true });
-    saveHistory(
-      historyKey,
-      [
-        place,
-        ...readHistory(historyKey).filter((p) => !sameAddress(p, place)),
-      ].slice(0, 5),
-    );
+    remember(historyKey, place);
+    approximate.current = !!place.approximate;
     searching.current = false;
     edit(place.label);
     namedPoint.current = place.point;

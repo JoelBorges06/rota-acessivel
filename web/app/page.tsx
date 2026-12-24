@@ -8,7 +8,7 @@ import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
 import Picker from "./picker";
-import Address from "./address";
+import Address, { selectedPoint } from "./address";
 import { turnsFromSteps, type Step } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
@@ -287,6 +287,8 @@ export default function Page() {
     maxGrade !== null &&
     !rank(measured, items, avoid, maxGrade).length;
   const [start, end] = points;
+  const samePoint =
+    !!start && !!end && start[0] === end[0] && start[1] === end[1];
   useEffect(() => {
     if (!searching || !start || !end || maxGrade === null) return;
     const controller = new AbortController();
@@ -546,7 +548,7 @@ export default function Page() {
     const index = points.indexOf(null);
     if (index < 0 || busy) return;
     setFieldKeys((keys) => keys.map((k, i) => (i === index ? k + 2 : k)));
-    choose(index, p);
+    choose(index, selectedPoint(p));
   }
   async function reroute(origin: Point, signal: AbortSignal) {
     const n = seq.current;
@@ -601,7 +603,7 @@ export default function Page() {
     );
   }
   async function calculate() {
-    if (invalid || loading) return;
+    if (invalid || loading || samePoint) return;
     newSession((s) => s + 1);
     const n = ++seq.current;
     setBusy(true);
@@ -863,7 +865,9 @@ export default function Page() {
         {!demo && (
           <button
             className="go"
-            disabled={busy || loading || invalid || points.includes(null)}
+            disabled={
+              busy || loading || invalid || samePoint || points.includes(null)
+            }
             onClick={calculate}
           >
             <Icon name="route" />
@@ -871,7 +875,9 @@ export default function Page() {
           </button>
         )}
         <div ref={results} role="status" className="text-sm py-3">
-          {msg}
+          {!demo && samePoint && !adding
+            ? "Origem e destino são o mesmo ponto. Altere um endereço ou limpe um dos campos para marcar outro ponto no mapa."
+            : msg}
         </div>
         {hasRoutes && maxGrade !== null && !invalid && (
           <p className="grade-result" role="status">

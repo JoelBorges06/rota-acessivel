@@ -1,5 +1,6 @@
 import type { Point } from "../../src/routing";
 import states from "./estados.json";
+import { formatPlace } from "./place";
 
 type Feature = {
   properties: Partial<
@@ -49,7 +50,7 @@ export async function addressAt(
             headers: { "Accept-Language": "pt-BR,pt" },
           },
         );
-  if (!res.ok) return "";
+  if (!res.ok) return null;
   const { features }: { features: Feature[] } = await res.json();
   // Ignore administrative centroids and distant buildings.
   const nearby = features.filter(({ properties: p, geometry }) => {
@@ -69,7 +70,7 @@ export async function addressAt(
     nearby.find(({ properties: f }) => f.street || f.type === "street") ??
     nearby[0]
   )?.properties;
-  if (!p) return "";
+  if (!p) return null;
   const uf =
     Object.entries(states).find(([, name]) => name === p.state)?.[0] || p.state;
   const district = p.district || p.locality;
@@ -87,5 +88,15 @@ export async function addressAt(
     uf,
     p.postcode,
   ];
-  return [...new Set(parts.filter(Boolean))].join(", ");
+  const label = [...new Set(parts.filter(Boolean))].join(", ");
+  if (!label) return null;
+  return formatPlace(label, [latitude, longitude], {
+    name: p.name === road ? street : p.name,
+    street,
+    number: p.housenumber,
+    district,
+    city: p.city || p.county,
+    state: p.state,
+    category: p.type === "street" ? "highway" : undefined,
+  });
 }
