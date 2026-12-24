@@ -214,12 +214,16 @@ export default function MapView({
           zoom: Math.max(14, map.getZoom()),
           duration: 350,
         });
-      else
-        map.fitBounds([ll(placed[0]), ll(placed[1])], {
+      else {
+        // A and B can be in either order, not necessarily southwest to northeast.
+        placed.forEach((point) => b.extend(ll(point)));
+        map.fitBounds(b, {
+          linear: true,
           padding: 48,
           maxZoom: 17,
           duration: 350,
         });
+      }
     }
   }, [path, map, points, region]);
   useEffect(() => {

@@ -685,6 +685,12 @@
 }
 .planner .place input {
   background: transparent;
+  cursor: text;
+  user-select: text;
+}
+.place,
+.place label {
+  cursor: text;
 }
 .place > div button {
   min-width: 40px;

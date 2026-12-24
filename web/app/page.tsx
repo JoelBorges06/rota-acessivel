@@ -733,6 +733,7 @@ export default function Page() {
               className="swap"
               aria-label="Inverter origem e destino"
               disabled={busy}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 newSession((s) => s + 1);
                 setRoutes([]);

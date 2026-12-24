@@ -245,6 +245,10 @@ export default function Address({
   return (
     <>
       <form
+        onClick={(e) => {
+          if (!(e.target as Element).closest("button, input, label"))
+            input.current?.focus();
+        }}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) dismiss();
         }}
@@ -302,7 +306,8 @@ export default function Address({
               edit(e.target.value);
               suggest(e.target.value);
             }}
-            onFocus={() => {
+            onFocus={(e) => {
+              if (point) e.currentTarget.select();
               void refreshNearby();
               if (!point && !loading && !results.length) suggest(text);
             }}
