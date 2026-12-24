@@ -60,7 +60,7 @@ export function Reading() {
               } catch {}
             }}
           >
-            {key === "large" ? "Texto ampliado" : "Alto contraste"}
+            {key === "large" ? "Texto ampliado" : "Tema escuro"}
             <span>{options[key] ? "Ativado" : "Desativado"}</span>
           </button>
         ))}
