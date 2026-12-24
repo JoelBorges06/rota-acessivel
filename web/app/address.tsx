@@ -1,9 +1,15 @@
-import { useGpsCheck } from "./gps-check";
+import { GpsSettings, useGpsCheck } from "./gps-check";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
 
 import { rankAddresses } from "../../src/address-rank";
-import { nearbyPoint, refreshNearby, position, type Area } from "./location";
+import {
+  gpsProblem,
+  nearbyPoint,
+  refreshNearby,
+  position,
+  type Area,
+} from "./location";
 import Icon from "./planner-icon";
 import { formatPlace, type Place } from "./place";
 import { addressAt } from "./reverse";
@@ -224,6 +230,7 @@ export default function Address({
   }, [point]);
   const [results, setResults] = useState<Place[]>([]);
   const [message, setMessage] = useState("");
+  const [settings, setSettings] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -267,6 +274,7 @@ export default function Address({
   const title = index ? "Destino" : "Origem";
   const id = "address-" + index;
   function locate() {
+    setSettings(undefined);
     cancelSearch();
     searching.current = false;
     const n = ++seq.current;
@@ -280,35 +288,29 @@ export default function Address({
     }
     setLoading(true);
     setMessage("Obtendo sua localização…");
-    function fail(code: number) {
+    function fail(error: unknown) {
       if (n !== seq.current) return;
       setLoading(false);
-      setMessage(
-        code === 1
-          ? "Acesso negado. Permita a localização no navegador ou digite a origem."
-          : code === 3
-            ? "A localização demorou demais. Tente novamente ou digite a origem."
-            : "Não foi possível localizar você. Confira o GPS ou digite a origem.",
-      );
+      const problem = gpsProblem(error);
+      setMessage(problem.text);
+      setSettings(problem.action);
     }
-    position().then(
-      (coords) => {
+    position().then((coords) => {
+      if (n !== seq.current) return;
+      setLoading(false);
+      setMessage("");
+      gps.check(coords, (p, adjusted) => {
         if (n !== seq.current) return;
+        setText("");
         setLoading(false);
-        setMessage("");
-        gps.check(coords, (p, adjusted) => {
-          if (n !== seq.current) return;
-          setText("");
-          setLoading(false);
-          latestChoose.current(
-            selectedGps(p, { accuracy: coords.accuracy, adjusted }),
-          );
-        });
-      },
-      (error) => fail(error?.code),
-    );
+        latestChoose.current(
+          selectedGps(p, { accuracy: coords.accuracy, adjusted }),
+        );
+      });
+    }, fail);
   }
   function edit(value: string) {
+    setSettings(undefined);
     cancelSearch();
     searching.current = false;
     seq.current++;
@@ -562,6 +564,7 @@ export default function Address({
         ]
           .filter(Boolean)
           .join(" ")}
+        {message && <GpsSettings action={settings} />}
       </small>
 
       {!!recent.length && (

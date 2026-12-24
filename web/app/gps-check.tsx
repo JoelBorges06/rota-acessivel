@@ -3,6 +3,21 @@ import type { Point } from "../../src/routing";
 import type { Map as MapInstance, Marker } from "maplibre-gl";
 import { followTheme, streetStyle } from "./map-style";
 import Icon from "./planner-icon";
+import { openGpsSettings } from "./location";
+export function GpsSettings({ action }: { action?: string }) {
+  if (!action) return null;
+  return (
+    <button
+      type="button"
+      className="gps-settings"
+      onClick={() => openGpsSettings(action)}
+    >
+      {action === "gps"
+        ? "Abrir ajustes de localização"
+        : "Abrir configurações do app"}
+    </button>
+  );
+}
 type Review = {
   start: Point;
   accuracy: number;

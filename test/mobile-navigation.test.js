@@ -13,6 +13,50 @@ const code = ts.transpileModule(
 ).outputText;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+function gpsDevice(permission, enabled = true) {
+  const gps = ts.transpileModule(fs.readFileSync("mobile/gps.ts", "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const calls = [];
+  const mock = {
+    Accuracy: { High: "high", Balanced: "balanced" },
+    getForegroundPermissionsAsync: async () => permission,
+    requestForegroundPermissionsAsync: async () => {
+      calls.push("request");
+      return { granted: true };
+    },
+    hasServicesEnabledAsync: async () => enabled,
+    getCurrentPositionAsync: async ({ accuracy }) => {
+      calls.push(accuracy);
+      if (accuracy === "high") throw Error("No fix");
+      return { coords: { latitude: -13, longitude: -38.5, accuracy: 70 } };
+    },
+  };
+  const api = {};
+  new Function("require", "exports", gps)(() => mock, api);
+  return { calls, locate: api.locateDevice };
+}
+
+test("GPS solicita permissão só no toque e tenta precisão equilibrada", async () => {
+  const app = gpsDevice({ granted: false, canAskAgain: true });
+  assert.deepEqual(await app.locate(false), { error: "denied" });
+  assert.deepEqual(app.calls, []);
+  assert.equal((await app.locate(true)).coords.accuracy, 70);
+  assert.deepEqual(app.calls, ["request", "high", "balanced"]);
+});
+
+test("GPS separa permissão bloqueada de localização desligada", async () => {
+  const blocked = gpsDevice({ granted: false, canAskAgain: false });
+  assert.deepEqual(await blocked.locate(true), { error: "blocked" });
+  assert.deepEqual(blocked.calls, []);
+  const disabled = gpsDevice({ granted: true }, false);
+  assert.deepEqual(await disabled.locate(true), { error: "disabled" });
+  assert.deepEqual(disabled.calls, []);
+});
+
 function device(allowed = true) {
   let task,
     listener,

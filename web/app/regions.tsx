@@ -1,7 +1,7 @@
-import { useGpsCheck } from "./gps-check";
+import { GpsSettings, useGpsCheck } from "./gps-check";
 import type { GpsFix } from "./address";
 import { useEffect, useRef, useState, useMemo } from "react";
-import { brazil, position, type Area } from "./location";
+import { brazil, gpsProblem, position, type Area } from "./location";
 import states from "./estados.json";
 import { Tick, moveChoice, outside } from "./picker";
 import Icon from "./planner-icon";
@@ -148,12 +148,14 @@ export default function Regions({
     if (next) apply(id, next);
   }
   const gpsCheck = useGpsCheck();
+  const [settings, setSettings] = useState<string>();
   async function gps(list: City[], mode: "restore" | "center" | "origin") {
     const n = ++request.current;
     setNotice("Localizando…");
+    setSettings(undefined);
     setPending(true);
     try {
-      const coords = await position();
+      const coords = await position(mode !== "restore");
       if (n !== request.current) return;
       setNotice("");
       gpsCheck.check(coords, ([latitude, longitude], adjusted) => {
@@ -188,11 +190,11 @@ export default function Regions({
             : undefined,
         );
       });
-    } catch {
+    } catch (error) {
       if (n === request.current) {
-        setNotice(
-          "GPS indisponível ou sem permissão. Escolha uma cidade ou um estado.",
-        );
+        const problem = gpsProblem(error);
+        setNotice(problem.text);
+        setSettings(problem.action);
         dialog.current?.showModal();
       }
     } finally {
@@ -339,6 +341,7 @@ export default function Regions({
         onClose={() => {
           request.current++;
           setPending(false);
+          setSettings(undefined);
           setNotice("");
           restored.current = true;
           if (list.current) list.current.scrollTop = 0;
@@ -377,6 +380,7 @@ export default function Regions({
           </button>
         )}
         <small role="status">{notice}</small>
+        <GpsSettings action={settings} />
         {!cities.length && !pending && notice && (
           <button
             onClick={() => {

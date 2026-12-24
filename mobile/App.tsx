@@ -1,16 +1,16 @@
 import React, { useEffect, useRef } from "react";
 import { command, connect, endTrip } from "./navigation";
-import { Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
-import * as Location from "expo-location";
+import { locateDevice } from "./gps";
 import * as Updates from "expo-updates";
 const url = process.env.EXPO_PUBLIC_WEB_URL;
 const origin = url?.startsWith("https://") ? new URL(url).origin : null;
 const version = Updates.isEnabled
   ? `Android ${Updates.runtimeVersion?.split("-")[0]} · ${Updates.isEmbeddedLaunch ? "versão do APK" : "atualização " + Updates.updateId?.slice(0, 8)}`
   : null;
-const bridge = `window.rotaNative=true;window.rotaGps=true;window.rotaVersion=${JSON.stringify(version)};window.dispatchEvent(new Event("rota-version"));
+const bridge = `window.rotaNative=true;window.rotaGps=true;window.rotaGpsV2=true;window.rotaVersion=${JSON.stringify(version)};window.dispatchEvent(new Event("rota-version"));
 true;`;
 export default function App() {
   const web = useRef<WebView>(null);
@@ -46,26 +46,40 @@ export default function App() {
               injectedJavaScript={bridge}
               onMessage={({ nativeEvent }) => {
                 if (!nativeEvent.url.startsWith(origin + "/")) return;
-                if (/^location:[a-f0-9-]{36}$/.test(nativeEvent.data)) {
-                  const id = nativeEvent.data.slice(9);
-                  const respond = (coords?: Location.LocationObjectCoords) =>
+                if (
+                  nativeEvent.data === "settings:permission" ||
+                  nativeEvent.data === "settings:gps"
+                ) {
+                  if (!nativeEvent.url.startsWith(url)) return;
+                  const open =
+                    nativeEvent.data === "settings:gps"
+                      ? Linking.sendIntent(
+                          "android.settings.LOCATION_SOURCE_SETTINGS",
+                        )
+                      : Linking.openSettings();
+                  void open.catch(() => {});
+                  return;
+                }
+                const request =
+                  /^(location|location-auto):([a-f0-9-]{36})$/.exec(
+                    nativeEvent.data,
+                  );
+                if (request) {
+                  const [, mode, id] = request;
+                  const respond = (
+                    result: Awaited<ReturnType<typeof locateDevice>>,
+                  ) =>
                     web.current?.injectJavaScript(
                       "if(location.href.startsWith(" +
                         JSON.stringify(url) +
                         "))window.dispatchEvent(new CustomEvent('rota-location',{detail:" +
-                        JSON.stringify({ id, coords }) +
+                        JSON.stringify({ id, ...result }) +
                         "}));true;",
                     );
                   if (!nativeEvent.url.startsWith(url)) return;
-                  void Location.requestForegroundPermissionsAsync()
-                    .then(async (permission) => {
-                      if (!permission.granted) return respond();
-                      const fix = await Location.getCurrentPositionAsync({
-                        accuracy: Location.Accuracy.High,
-                      });
-                      respond(fix.coords);
-                    })
-                    .catch(() => respond());
+                  void locateDevice(mode === "location").then(respond, () =>
+                    respond({ error: "unavailable" }),
+                  );
                   return;
                 }
                 command(nativeEvent.data);
