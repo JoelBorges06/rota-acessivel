@@ -1,4 +1,7 @@
 const icons = {
+  shield: "M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6ZM8 12l3 3 5-6",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v.5",
+
   ramp: "M2 19h20V6l-7 4m-5 3-8 6M14 5l-3 5 4 2-3 5",
   crossing: "M3 5h18M3 19h18M5 9v6m5-6v6m5-6v6m5-6v6",
   narrow: "M8 3v18M16 3v18M1 12h4l-2-2m2 2-2 2m20-2h-4l2-2m-2 2 2 2",

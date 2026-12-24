@@ -746,7 +746,7 @@
 .planner .find input::placeholder {
   color: #526970;
 }
-.planner dialog:is(.profile-list, .regions, .obstacle-list) {
+.planner dialog:is(.profile-list, .regions, .obstacle-list, .guide) {
   box-shadow: 0 10px 42px #052d3638;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -767,11 +767,11 @@
 .planner dialog.profile-list::backdrop {
   background: transparent;
 }
-.planner dialog:is(.regions, .obstacle-list) {
+.planner dialog:is(.regions, .obstacle-list, .guide) {
   width: min(calc(100vw - 32px), 448px);
   padding: 20px 24px;
 }
-.planner dialog:is(.regions, .obstacle-list)::backdrop {
+.planner dialog:is(.regions, .obstacle-list, .guide)::backdrop {
   backdrop-filter: blur(2px);
 }
 .planner dialog .pick {
@@ -881,7 +881,7 @@
   .planner :is(#profile, #type) {
     margin-bottom: 9px;
   }
-  .planner dialog:is(.profile-list, .regions, .obstacle-list) {
+  .planner dialog:is(.profile-list, .regions, .obstacle-list, .guide) {
     position: fixed;
     inset: auto 0 0;
     margin: 0;
@@ -895,7 +895,7 @@
     background: #052e32a6;
     backdrop-filter: blur(2px);
   }
-  .planner dialog:is(.profile-list, .regions, .obstacle-list)::before {
+  .planner dialog:is(.profile-list, .regions, .obstacle-list, .guide)::before {
     content: "";
     display: block;
     width: 42px;
@@ -1132,7 +1132,15 @@
   background: var(--brand);
   color: white;
 }
-.planner :is(.choices, .picker-options, dialog, aside, .history [role="grid"]) {
+.planner
+  :is(
+    .choices,
+    .picker-options,
+    dialog,
+    aside,
+    .history [role="grid"],
+    .guide-content
+  ) {
   scrollbar-width: thin;
   scrollbar-color: #47978b #edf6f4;
 }
@@ -1144,7 +1152,14 @@
     display: none;
   }
   .planner
-    :is(.choices, .picker-options, dialog, aside, .history [role="grid"]) {
+    :is(
+      .choices,
+      .picker-options,
+      dialog,
+      aside,
+      .history [role="grid"],
+      .guide-content
+    ) {
     scrollbar-width: auto;
     scrollbar-color: auto;
   }
@@ -1154,7 +1169,8 @@
       .picker-options,
       dialog,
       aside,
-      .history [role="grid"]
+      .history [role="grid"],
+      .guide-content
     )::-webkit-scrollbar {
     width: 8px;
   }
@@ -1164,7 +1180,8 @@
       .picker-options,
       dialog,
       aside,
-      .history [role="grid"]
+      .history [role="grid"],
+      .guide-content
     )::-webkit-scrollbar-track {
     background: #edf6f4;
     border-radius: 10px;
@@ -1175,7 +1192,8 @@
       .picker-options,
       dialog,
       aside,
-      .history [role="grid"]
+      .history [role="grid"],
+      .guide-content
     )::-webkit-scrollbar-thumb {
     background: #529d90;
     border-radius: 10px;
@@ -1260,4 +1278,131 @@
 .planner .history button:focus-visible {
   outline: 2px solid #00645c;
   outline-offset: -2px;
+}
+
+.planner dialog.guide[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.guide > .between,
+.guide > .go,
+.guide::before {
+  flex: none;
+}
+.guide-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 12px -10px 0 0;
+  padding-right: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #47978b #edf6f4;
+}
+.guide-content:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  border-radius: 10px;
+}
+.guide-steps {
+  display: grid;
+  gap: 14px;
+  padding: 2px 0 16px;
+}
+.guide-steps li {
+  display: flex;
+  gap: 12px;
+}
+.guide-steps li > svg {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 13px;
+  color: var(--brand);
+  background: #e8f7f2;
+}
+.planner .guide h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.planner .guide p {
+  font-size: 15px;
+  line-height: 1.43;
+  color: #415e65;
+  margin: 3px 0 0;
+}
+.guide-grade {
+  background: #f3f9f7;
+  border: 1px solid #d5e9e3;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.guide-grade h3,
+.guide-grade li,
+.guide summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.guide-grade ul {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+  margin: 10px 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.guide-grade i {
+  width: 22px;
+  height: 6px;
+  border-radius: 5px;
+  flex: none;
+}
+.planner .guide-grade p {
+  font-size: 14px;
+}
+.guide details {
+  border-top: 1px solid #dceae6;
+}
+.guide summary {
+  min-height: 48px;
+  font-weight: 600;
+  color: var(--brand);
+  cursor: pointer;
+  list-style: none;
+}
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+.guide summary:focus-visible {
+  outline-offset: -2px;
+}
+.guide summary svg:last-child {
+  margin-left: auto;
+  width: 17px;
+}
+.guide details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.planner .guide details p {
+  margin: 0 4px 12px;
+  font-size: 14px;
+}
+@media (max-height: 480px) {
+  .planner dialog.guide {
+    padding-block: 8px;
+  }
+  .guide::before {
+    display: none !important;
+  }
+  .planner dialog.guide .go {
+    height: 44px;
+    min-height: 44px;
+    margin-top: 6px;
+  }
+  .guide-content {
+    margin-top: 4px;
+  }
 }

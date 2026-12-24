@@ -67,8 +67,12 @@ function VersionInfo() {
   }, []);
   if (!app && !site) return null;
   return (
-    <details className="border-t border-teal-100 text-teal-900 font-medium">
-      <summary className="cursor-pointer py-3">Sobre esta versão</summary>
+    <details>
+      <summary>
+        <Icon name="info" />
+        Sobre esta versão
+        <Icon name="down" />
+      </summary>
       {site && <p>Site · {site}</p>}
       {app && <p>{app}</p>}
     </details>
@@ -291,7 +295,10 @@ export default function Regions({
       <button
         className="help"
         aria-label="Como usar"
-        onClick={() => help.current?.showModal()}
+        onClick={() => {
+          help.current?.showModal();
+          help.current?.querySelector(".guide-content")?.scrollTo(0, 0);
+        }}
       >
         <Icon name="help" />
         <span>Como usar</span>
@@ -495,57 +502,123 @@ export default function Regions({
           </a>
         </small>
       </dialog>{" "}
-      <dialog ref={help} aria-label="Como usar">
+      <dialog
+        ref={help}
+        className="guide"
+        aria-label="Como usar"
+        onClick={outside}
+        onClose={(e) => {
+          const d = e.currentTarget;
+          d.querySelectorAll("details").forEach((item) => (item.open = false));
+        }}
+      >
         <div className="between">
           <h2>Como usar</h2>
           <button
+            type="button"
+            className="dismiss"
             onClick={() => help.current?.close()}
             aria-label="Fechar ajuda"
           >
-            ×
+            <Icon name="close" />
           </button>
         </div>
-        <p>
-          Escolha a região no cabeçalho. Busque os endereços ou toque no mapa
-          para marcar a origem e o destino. Selecione seu perfil e o que deseja
-          evitar antes de calcular.
-        </p>
-        <p>
-          Toque nos trechos coloridos para consultar a inclinação estimada.
-          Cinza indica ausência de dados. Confira a acessibilidade no local.
-        </p>
-        <details className="border-t border-teal-100">
-          <summary className="cursor-pointer py-3 text-teal-900 font-medium">
-            Dados e privacidade
-          </summary>
-          <p>
-            <strong>Endereços.</strong> A partir de 3 caracteres, a busca envia
-            o texto ao Photon com uma localização aproximada da região ou do
-            GPS, quando disponível.
-            {!process.env.NEXT_PUBLIC_STATIC_SITE &&
-              " A busca manual usa o Nominatim."}{" "}
-            A ordenação por distância e o histórico dos últimos cinco endereços
-            escolhidos ficam no dispositivo.
-          </p>
-          <p>
-            <strong>Rotas a pé.</strong> O OSRM recebe as coordenadas da rota.
-            Ao confirmar um desvio, o aplicativo envia a posição atual e o
-            destino para recalcular o trajeto.
-          </p>
-          <p>
-            <strong>Relevo e obstáculos.</strong> A inclinação é estimada com
-            dados da AWS da região do trajeto. Só são considerados os obstáculos
-            registrados a até 25 m da rota. Pode haver barreiras em trechos sem
-            relatos.
-          </p>
-          <p>
-            Mapa ©{" "}
-            <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
-          </p>
-        </details>
-        <VersionInfo />
+        <div
+          className="guide-content"
+          tabIndex={0}
+          role="region"
+          aria-label="Guia do trajeto"
+        >
+          <ol className="guide-steps">
+            <li>
+              <Icon name="pin" />
+              <div>
+                <h3>1. Escolha a região</h3>
+                <p>
+                  Toque na cidade no topo da tela ou use sua localização atual.
+                </p>
+              </div>
+            </li>
+            <li>
+              <Icon name="route" />
+              <div>
+                <h3>2. Defina o trajeto</h3>
+                <p>
+                  Busque a origem e o destino ou marque os dois pontos no mapa.
+                </p>
+              </div>
+            </li>
+            <li>
+              <Icon name="settings" />
+              <div>
+                <h3>3. Ajuste suas preferências</h3>
+                <p>
+                  Escolha seu perfil, as barreiras a evitar e o limite de
+                  inclinação. Toque em <strong>Calcular rota</strong>.
+                </p>
+              </div>
+            </li>
+          </ol>
+          <section className="guide-grade">
+            <h3>
+              <Icon name="slope" />
+              Inclinação da rota
+            </h3>
+            <ul>
+              {[
+                ["#00864d", "Plano"],
+                ["#ffcd16", "Moderado"],
+                ["#d51e35", "Íngreme"],
+                ["#52657b", "Sem dados"],
+              ].map(([color, label]) => (
+                <li key={label}>
+                  <i aria-hidden="true" style={{ backgroundColor: color }} />
+                  {label}
+                </li>
+              ))}
+            </ul>
+            <p>
+              Toque em um trecho para ver a inclinação estimada e a distância.
+              Confira as condições no local.
+            </p>
+          </section>
+          <details>
+            <summary>
+              <Icon name="shield" />
+              Dados e privacidade
+              <Icon name="down" />
+            </summary>
+            <p>
+              <strong>Endereços.</strong> A partir de 3 caracteres, a busca
+              envia o texto ao Photon com uma localização aproximada da região
+              ou do GPS, quando disponível.
+              {!process.env.NEXT_PUBLIC_STATIC_SITE &&
+                " A busca manual usa o Nominatim."}{" "}
+              A ordenação por distância e o histórico dos últimos cinco
+              endereços escolhidos ficam no dispositivo.
+            </p>
+            <p>
+              <strong>Rotas a pé.</strong> O OSRM recebe as coordenadas da rota.
+              Ao confirmar um desvio, o aplicativo envia a posição atual e o
+              destino para recalcular o trajeto.
+            </p>
+            <p>
+              <strong>Relevo e obstáculos.</strong> A inclinação é estimada com
+              dados da AWS da região do trajeto. Só são considerados os
+              obstáculos registrados a até 25 m da rota. Pode haver barreiras em
+              trechos sem relatos.
+            </p>
+            <p>
+              Mapa ©{" "}
+              <a href="https://www.openstreetmap.org/copyright">
+                OpenStreetMap
+              </a>
+            </p>
+          </details>
+          <VersionInfo />
+        </div>
         <button className="go" onClick={() => help.current?.close()}>
-          Entendi
+          <Icon name="check" /> Entendi
         </button>
       </dialog>
     </>
