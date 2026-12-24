@@ -297,23 +297,6 @@ html.contrast-mode {
 .contrast-mode .planner .guide::before {
   background: var(--brand);
 }
-.contrast-mode .planner .grade-presets {
-  flex-wrap: wrap;
-}
-.contrast-mode
-  .planner
-  :is(#type, #profile, .pick, .read-toggle, .go, .location-button) {
-  height: auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.contrast-mode .planner :is(#type, #profile) {
-  min-height: 54px;
-}
-.contrast-mode .planner :is(.pick, .route-choice, .find, .go) svg {
-  flex: none;
-}
-
 .contrast-mode .planner .filled-address > span,
 .contrast-mode .planner .grade-result,
 .contrast-mode .planner .bg-slate-50 {
@@ -338,23 +321,6 @@ html.contrast-mode {
 }
 .contrast-mode .planner aside .assessment small {
   color: #ffda9d;
-}
-.contrast-mode .planner aside > button.w-full + button.w-full {
-  margin-top: 8px;
-}
-.contrast-mode .planner aside > details {
-  margin-block: 12px;
-}
-.contrast-mode .planner aside > details summary {
-  cursor: pointer;
-  padding: 10px 0;
-}
-.contrast-mode .planner aside form {
-  display: grid;
-  gap: 8px;
-}
-.contrast-mode .planner dialog .pick {
-  margin-block: 4px;
 }
 .contrast-mode .planner dialog .pick:not([aria-pressed="true"]):not(:hover) {
   background: transparent;
@@ -391,15 +357,6 @@ html.contrast-mode {
 .contrast-mode .planner .maplibregl-ctrl-group button:hover {
   background: var(--raised);
 }
-.contrast-mode .planner .grade-limit .route-choice {
-  padding: 8px 0;
-}
-.contrast-mode .planner .route-options .route-choice {
-  padding-inline: 4px;
-}
-.contrast-mode .planner .route-options details label {
-  padding-left: 14px;
-}
 .contrast-mode .planner .maplibregl-ctrl-attrib {
   box-shadow: none;
 }
@@ -411,38 +368,11 @@ html.contrast-mode {
   outline: none !important;
 }
 
-.contrast-mode .planner :is(.place, .find) input {
-  text-overflow: ellipsis;
-}
-.contrast-mode .planner :is(.place, .find) input:focus {
-  text-overflow: clip;
-}
 .contrast-mode .planner .check-map {
   background: var(--panel);
 }
 .contrast-mode .planner .reader .read-toggle[aria-pressed="true"] span {
   color: white;
-}
-.contrast-mode .planner aside {
-  scroll-padding-block: 32px 16px;
-}
-.contrast-mode .planner .guide-content,
-.contrast-mode .planner .choices,
-.contrast-mode .planner .picker-options {
-  scroll-padding-block: 6px;
-}
-.contrast-mode .planner .grade-limit .route-choice {
-  margin: 0;
-}
-.contrast-mode .planner .between {
-  gap: 10px;
-}
-.contrast-mode .planner .between h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.contrast-mode .planner .between button {
-  flex: none;
 }
 .contrast-mode .planner .maplibregl-ctrl-group button:focus-visible {
   outline-offset: -4px !important;

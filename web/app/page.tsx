@@ -9,6 +9,7 @@ import { detours, needsDetour, type SearchResult } from "../../src/detours";
 import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
+import "./light.css";
 import "./dark.css";
 import Picker from "./picker";
 import Address, { selectedPoint } from "./address";

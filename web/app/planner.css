@@ -1435,3 +1435,75 @@
     margin-top: 4px;
   }
 }
+
+/* Shared responsive controls and focus spacing */
+.planner .grade-presets {
+  flex-wrap: wrap;
+}
+.planner :is(#type, #profile, .pick, .read-toggle, .go, .location-button) {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.planner :is(#type, #profile) {
+  min-height: 54px;
+}
+.planner :is(.pick, .route-choice, .find, .go) svg {
+  flex: none;
+}
+
+.planner aside > button.w-full + button.w-full {
+  margin-top: 8px;
+}
+.planner aside > details {
+  margin-block: 12px;
+}
+.planner aside > details summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.planner aside details form {
+  display: grid;
+  gap: 8px;
+}
+.planner dialog .pick {
+  margin-block: 4px;
+}
+
+.planner .grade-limit .route-choice {
+  margin: 0;
+  padding: 8px 0;
+}
+.planner .route-options .route-choice {
+  padding-inline: 4px;
+}
+.planner .route-options details label {
+  padding-left: 14px;
+}
+
+.planner :is(.place, .find) input {
+  text-overflow: ellipsis;
+}
+.planner :is(.place, .find) input:focus {
+  text-overflow: clip;
+}
+
+.planner aside {
+  scroll-padding-block: 32px 16px;
+}
+.planner .guide-content,
+.planner .choices,
+.planner .picker-options {
+  scroll-padding-block: 6px;
+}
+
+.planner .between {
+  gap: 10px;
+}
+.planner .between h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.planner .between button {
+  flex: none;
+}

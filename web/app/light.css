@@ -1,0 +1,304 @@
+/* The Android WebView and the browser share the same planner. */
+html:not(.contrast-mode) .planner {
+  color-scheme: light;
+  --ink: #10343b;
+  --brand: #00645c;
+  --muted: #425f65;
+  --line: #799995;
+  --soft: #eef7f5;
+  --active: #ddf6ed;
+  --surface: #fff;
+  color: var(--ink);
+  scrollbar-color: #45877d #edf6f4;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(
+    aside,
+    dialog,
+    .suggestions,
+    .nav-panel,
+    .slope-key,
+    .maplibregl-popup-content,
+    .report
+  ) {
+  background-color: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    0 8px 32px #052e3226,
+    0 1px 5px #052e321a;
+}
+html:not(.contrast-mode) .planner dialog::backdrop {
+  background: #062e3499;
+}
+html:not(.contrast-mode) .planner dialog.profile-list::backdrop {
+  background: #062e3433;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(
+    .place,
+    .find,
+    .reader .read-toggle,
+    .grade-field input,
+    form input:not(.place input, .find input),
+    .grade-presets button,
+    .card,
+    .prefs,
+    .suggestions,
+    .tick
+  ),
+html:not(.contrast-mode) .planner :is(#type, #profile) {
+  border-color: var(--line);
+}
+html:not(.contrast-mode)
+  .planner
+  :is(.place, .find, .reader .read-toggle, .card, .prefs) {
+  color: var(--ink);
+  background: var(--surface);
+}
+html:not(.contrast-mode) .planner :is(.place, .find):focus-within,
+html:not(.contrast-mode) .planner :is(#type, #profile)[aria-expanded="true"] {
+  background: #f5fcf9;
+  border-color: var(--brand);
+  box-shadow:
+    inset 0 0 0 1px var(--brand),
+    0 0 0 3px #00645c20;
+}
+html:not(.contrast-mode) .planner :is(.place, .find) input::placeholder {
+  color: #4a666c;
+  opacity: 1;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(
+    .place label,
+    .place > svg,
+    .find svg,
+    .clear,
+    .report,
+    .nav-caption,
+    .assessment h3,
+    .profile-list .pick > svg
+  ) {
+  color: var(--brand);
+}
+html:not(.contrast-mode) .planner :is(.place label, .find input, .place input) {
+  line-height: 1.4;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(
+    .address-status,
+    .approx,
+    .suggestions small,
+    .reader .read-toggle span,
+    .grade-limit small,
+    .card small,
+    .guide p,
+    .prefs small,
+    .matches h3
+  ) {
+  color: var(--muted);
+}
+html:not(.contrast-mode)
+  .planner
+  :is(.grade-limit, .guide-grade, .assessment, .grade-result, .bg-slate-50) {
+  background: var(--soft);
+  border-color: #adcec6;
+  border-radius: 16px;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(
+    .swap,
+    .location-button,
+    .dismiss,
+    .recent-city,
+    .suggestions i,
+    .guide-steps li > svg,
+    .obstacle-list .pick > svg,
+    .route-options summary span,
+    .abbr
+  ) {
+  background: var(--active);
+  color: #00574d;
+}
+html:not(.contrast-mode) .planner .route-options summary span {
+  white-space: nowrap;
+}
+html:not(.contrast-mode) .planner .route-choice {
+  gap: 10px;
+  color: var(--ink);
+}
+html:not(.contrast-mode) .planner .route-choice input {
+  background: #587277;
+}
+html:not(.contrast-mode) .planner .route-choice input:checked {
+  background: var(--brand);
+}
+html:not(.contrast-mode) .planner .route-choice input:checked::before {
+  background: var(--lime);
+}
+html:not(.contrast-mode)
+  .planner
+  .grade-field
+  input[aria-invalid="true"]:not(:placeholder-shown) {
+  border-color: #a53216;
+  box-shadow: inset 0 0 0 1px #a53216;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(.grade-presets, .nav-panel)
+  button[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: white;
+}
+html:not(.contrast-mode) .planner :is(.go, .primary):not(:disabled) {
+  background: var(--lime);
+  color: #073d37;
+  border-color: transparent;
+  font-weight: 700;
+}
+html:not(.contrast-mode) .planner aside > button.w-full:not(.primary),
+html:not(.contrast-mode) .planner aside fieldset > button.w-full {
+  color: var(--brand);
+  border-color: var(--line);
+  border-radius: 14px;
+}
+html:not(.contrast-mode) .planner .guide summary {
+  color: var(--ink);
+}
+html:not(.contrast-mode) .planner .maplibregl-ctrl-group {
+  border: 1px solid #b5d0cb;
+}
+html:not(.contrast-mode) .planner .nav-panel {
+  gap: 4px;
+}
+html:not(.contrast-mode) .planner .pin {
+  border: 2px solid white;
+}
+html:not(.contrast-mode) .planner aside p.bg-orange-50 {
+  border-radius: 12px;
+  background: #fff3e1;
+  color: #78380f;
+}
+html:not(.contrast-mode) .planner .grade-popup .maplibregl-popup-close-button {
+  color: var(--brand);
+  background: transparent;
+}
+html:not(.contrast-mode) .planner .grip {
+  border-radius: 0;
+  background: white;
+}
+html:not(.contrast-mode) .planner .grip i {
+  background: #60847f;
+}
+@media (hover: hover) {
+  html:not(.contrast-mode)
+    .planner
+    :is(
+      .pick,
+      .suggestions button,
+      .read-toggle,
+      .card,
+      .route-choice,
+      .grade-presets button,
+      .report,
+      .location-button,
+      .swap,
+      .dismiss,
+      .prefs
+    ):not(:disabled):where(
+      :not([aria-pressed="true"], [aria-selected="true"])
+    ):hover {
+    background: #e7f5f1;
+    color: var(--brand);
+  }
+  html:not(.contrast-mode) .planner :is(.go, .primary):not(:disabled):hover {
+    background: #c9ef00;
+  }
+}
+html:not(.contrast-mode)
+  .planner
+  :is(.pick, .read-toggle, .card)[aria-pressed="true"],
+html:not(.contrast-mode) .planner .suggestions button[aria-selected="true"] {
+  background: var(--active);
+  color: #004e45;
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+html:not(.contrast-mode) .planner .card[aria-pressed="true"] {
+  border-width: 1px;
+  padding: 14px;
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+html:not(.contrast-mode) .planner .pick[aria-pressed="true"] :is(.tick, .abbr),
+html:not(.contrast-mode)
+  .planner
+  .obstacle-list
+  .pick[aria-pressed="true"]
+  > svg,
+html:not(.contrast-mode) .planner .suggestions button[aria-selected="true"] i {
+  background: var(--brand);
+  color: white;
+  border-color: var(--brand);
+}
+html:not(.contrast-mode)
+  .planner
+  :is(aside, dialog, .nav-panel)
+  button:disabled:not(.place > div button) {
+  background: #e4edeb;
+  color: #506463;
+  border-color: #c7d9d6;
+  opacity: 1;
+  cursor: not-allowed;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(aside, dialog, .nav-panel, .mapbox)
+  :is(button, a, summary, select, input):focus-visible:not(
+    .place input,
+    .find input,
+    .route-choice input
+  ),
+html:not(.contrast-mode) .planner .route-choice:has(input:focus-visible) {
+  outline: 3px solid #00534e;
+  outline-offset: 2px;
+}
+html:not(.contrast-mode) .planner .route-choice input:focus-visible {
+  outline: none;
+}
+html:not(.contrast-mode) .planner :is(.place, .find) input::selection {
+  background: #b6efdc;
+  color: #063e39;
+}
+html:not(.contrast-mode) .planner .grade-field input:focus-visible {
+  border-color: var(--brand);
+}
+html:not(.contrast-mode)
+  .planner
+  :is(.reader .read-toggle, .card)[aria-pressed="true"]:focus-visible {
+  outline-offset: 2px;
+}
+html:not(.contrast-mode) .planner .pick[aria-pressed="true"]:focus-visible {
+  outline: 3px dashed #00534e !important;
+  outline-offset: -5px !important;
+}
+html:not(.contrast-mode)
+  .planner
+  :is(.pick, .maplibregl-ctrl-group button, .suggestions button):focus-visible {
+  outline-offset: -3px !important;
+}
+@media (forced-colors: active) {
+  html:not(.contrast-mode)
+    .planner
+    :is(.place, .find, .route-choice)
+    input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+  html:not(.contrast-mode) .planner button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
