@@ -45,12 +45,16 @@ export default function App() {
               injectedJavaScriptBeforeContentLoaded={bridge}
               injectedJavaScript={bridge}
               onMessage={({ nativeEvent }) => {
-                if (!nativeEvent.url.startsWith(origin + "/")) return;
+                // Android's WebMessageListener sends sourceOrigin without a
+                // trailing slash. Older WebViews send the whole document URL.
+                const source =
+                  nativeEvent.url === origin ? origin + "/" : nativeEvent.url;
+                if (!source?.startsWith(origin + "/")) return;
                 if (
                   nativeEvent.data === "settings:permission" ||
                   nativeEvent.data === "settings:gps"
                 ) {
-                  if (!nativeEvent.url.startsWith(url)) return;
+                  if (!source.startsWith(url)) return;
                   const open =
                     nativeEvent.data === "settings:gps"
                       ? Linking.sendIntent(
@@ -76,7 +80,7 @@ export default function App() {
                         JSON.stringify({ id, ...result }) +
                         "}));true;",
                     );
-                  if (!nativeEvent.url.startsWith(url)) return;
+                  if (!source.startsWith(url)) return;
                   void locateDevice(mode === "location").then(respond, () =>
                     respond({ error: "unavailable" }),
                   );

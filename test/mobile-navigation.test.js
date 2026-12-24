@@ -40,6 +40,60 @@ function gpsDevice(permission, enabled = true) {
   return { calls, locate: api.locateDevice };
 }
 
+test("WebView encaminha o toque ao GPS com origem Android ou URL completa", async () => {
+  const origin = "https://rotaacessivel.vercel.app";
+  const app = gpsDevice({ granted: false, canAskAgain: true });
+  const source = ts.transpileModule(fs.readFileSync("mobile/App.tsx", "utf8"), {
+    fileName: "App.tsx",
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.React,
+    },
+  }).outputText;
+  let receive;
+  const web = Symbol("WebView");
+  const react = {
+    useCallback: (fn) => fn,
+    useState: (value) => [value, () => {}],
+    createElement(type, props) {
+      if (type === web) receive = props.onMessage;
+    },
+  };
+  const modules = {
+    react: {
+      default: react,
+      useRef: () => ({ current: null }),
+      useEffect: () => {},
+    },
+    "react-native-webview": { WebView: web },
+    "./gps": { locateDevice: app.locate },
+  };
+  const api = {};
+  new Function("require", "exports", "process", source)(
+    (name) => modules[name] || {},
+    api,
+    { env: { EXPO_PUBLIC_WEB_URL: origin + "/" } },
+  );
+  api.default();
+  const tap = (url) =>
+    receive({
+      nativeEvent: {
+        url,
+        data: "location:00000000-0000-4000-8000-000000000001",
+      },
+    });
+  for (const url of [undefined, "https://outro.example", origin + ".example/"])
+    tap(url);
+  await flush();
+  assert.deepEqual(app.calls, []);
+  for (const url of [origin, origin + "/", origin + "/?app=1"]) {
+    tap(url);
+    await flush();
+    assert.deepEqual(app.calls.splice(0), ["request", "high", "balanced"]);
+  }
+});
+
 test("GPS solicita permissão só no toque e tenta precisão equilibrada", async () => {
   const app = gpsDevice({ granted: false, canAskAgain: true });
   assert.deepEqual(await app.locate(false), { error: "denied" });
