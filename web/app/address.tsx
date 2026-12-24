@@ -80,19 +80,66 @@ async function findPlaces(
   }
   return Response.json(places);
 }
+
+function readHistory(key: string): Place[] {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(data)) return [];
+    return data
+      .filter(
+        (p) =>
+          typeof p?.label === "string" &&
+          typeof p.title === "string" &&
+          typeof p.detail === "string" &&
+          ["pin", "street", "landmark"].includes(p.icon) &&
+          Array.isArray(p.point) &&
+          p.point.length === 2 &&
+          p.point.every(Number.isFinite) &&
+          Math.abs(p.point[0]) <= 90 &&
+          Math.abs(p.point[1]) <= 180,
+      )
+      .slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+function saveHistory(key: string, places: Place[]) {
+  try {
+    if (places.length) localStorage.setItem(key, JSON.stringify(places));
+    else localStorage.removeItem(key);
+  } catch {}
+}
+function sameAddress(a: Place, b: Place) {
+  return a.point[0] === b.point[0] && a.point[1] === b.point[1];
+}
 export default function Address({
+  account,
   region,
   index,
   point,
   disabled,
   choose,
 }: {
+  account: string;
   region: Area;
   index: number;
   point: Point | null;
   disabled: boolean;
   choose: (point: Point | null) => void;
 }) {
+  const historyKey = "rota-addresses-v1:" + (account || "local");
+  const [recent, setRecent] = useState<Place[]>([]);
+  const recentPanel = useRef<HTMLElement>(null);
+  function showHistory() {
+    if (!disabled && !loading && !results.length && (point || !text.trim()))
+      setRecent(readHistory(historyKey));
+  }
+  function remove(place: Place) {
+    const rest = readHistory(historyKey).filter((p) => !sameAddress(p, place));
+    saveHistory(historyKey, rest);
+    input.current?.focus({ preventScroll: true });
+    setRecent(rest);
+  }
   const [text, setText] = useState(
     () => point?.map((v) => v.toFixed(5)).join(", ") || "",
   );
@@ -117,19 +164,21 @@ export default function Address({
   useLayoutEffect(() => {
     setLoading(false);
     setMessage("");
+    setRecent([]);
     setResults([]);
     return () => {
       cancelSearch();
       seq.current++;
       searching.current = false;
     };
-  }, [disabled, index, region]);
+  }, [disabled, index, region, historyKey]);
   const title = index ? "Destino" : "Origem";
   const id = "address-" + index;
   function locate() {
     cancelSearch();
     searching.current = false;
     const n = ++seq.current;
+    setRecent([]);
     setResults([]);
     if (!window.isSecureContext) {
       setMessage(
@@ -171,6 +220,7 @@ export default function Address({
     searching.current = false;
     seq.current++;
     setText(value);
+    setRecent([]);
     setResults([]);
     setMessage("");
     setLoading(false);
@@ -183,6 +233,7 @@ export default function Address({
     timer.current = window.setTimeout(() => void search(value, true), 450);
   }
   function dismiss() {
+    setRecent([]);
     cancelSearch();
     if (!searching.current) return;
     searching.current = false;
@@ -192,6 +243,16 @@ export default function Address({
     setMessage("");
   }
   function selectPlace(place: Place) {
+    // Return keyboard focus before edit closes the history panel.
+    if (recentPanel.current?.contains(document.activeElement))
+      input.current?.focus({ preventScroll: true });
+    saveHistory(
+      historyKey,
+      [
+        place,
+        ...readHistory(historyKey).filter((p) => !sameAddress(p, place)),
+      ].slice(0, 5),
+    );
     searching.current = false;
     edit(place.label);
     choose(place.point);
@@ -211,6 +272,7 @@ export default function Address({
     setActive(0);
     const n = ++seq.current;
     setLoading(true);
+    setRecent([]);
     setResults([]);
     setMessage("Buscando…");
     try {
@@ -250,7 +312,11 @@ export default function Address({
             input.current?.focus();
         }}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) dismiss();
+          if (
+            !e.currentTarget.contains(e.relatedTarget) &&
+            !recentPanel.current?.contains(e.relatedTarget)
+          )
+            dismiss();
         }}
         className={"place place-" + index}
         onSubmit={(e) => {
@@ -274,13 +340,29 @@ export default function Address({
             ref={input}
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded={!!results.length}
-            aria-controls={results.length ? id + "-list" : undefined}
+            aria-expanded={!!results.length || !!recent.length}
+            aria-haspopup={recent.length ? "grid" : "listbox"}
+            aria-controls={
+              recent.length
+                ? id + "-history"
+                : results.length
+                  ? id + "-list"
+                  : undefined
+            }
             aria-activedescendant={
               results.length ? id + "-opt-" + active : undefined
             }
             onKeyDown={(e) => {
-              if (e.key === "Escape" && searching.current) {
+              if (recent.length && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+                e.preventDefault();
+                const rows =
+                  recentPanel.current?.querySelectorAll<HTMLButtonElement>(
+                    ".reuse",
+                  );
+                rows?.[e.key === "ArrowUp" ? rows.length - 1 : 0]?.focus();
+                return;
+              }
+              if (e.key === "Escape" && (searching.current || recent.length)) {
                 e.preventDefault();
                 dismiss();
                 return;
@@ -306,7 +388,9 @@ export default function Address({
               edit(e.target.value);
               suggest(e.target.value);
             }}
+            onClick={showHistory}
             onFocus={(e) => {
+              showHistory();
               if (point) e.currentTarget.select();
               void refreshNearby();
               if (!point && !loading && !results.length) suggest(text);
@@ -363,6 +447,79 @@ export default function Address({
           )}
         </span>
       </form>
+
+      {!!recent.length && (
+        <section
+          ref={recentPanel}
+          className="suggestions history"
+          onMouseDown={(e) => e.preventDefault()}
+          onBlur={(e) => {
+            if (
+              !e.currentTarget.contains(e.relatedTarget) &&
+              e.relatedTarget !== input.current
+            )
+              dismiss();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              input.current?.focus();
+              dismiss();
+              return;
+            }
+            const buttons = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>("button"),
+            );
+            const i = buttons.indexOf(e.target as HTMLButtonElement);
+            if (i < 0) return;
+            const step = {
+              ArrowUp: -2,
+              ArrowDown: 2,
+              ArrowLeft: -1,
+              ArrowRight: 1,
+            }[e.key];
+            if (step) {
+              e.preventDefault();
+              buttons[i + step]?.focus();
+            }
+          }}
+        >
+          <div className="suggest-heading">Endereços recentes</div>
+          <div role="grid" aria-label="Endereços recentes" id={id + "-history"}>
+            {recent.map((place) => (
+              <div role="row" key={place.point.join(",")}>
+                <div role="gridcell">
+                  <button
+                    type="button"
+                    className="reuse"
+                    title={place.label}
+                    onClick={() => selectPlace(place)}
+                  >
+                    <i>
+                      <Icon name={place.icon} />
+                    </i>
+                    <span>
+                      <strong>{place.title}</strong>
+                      <small>{place.detail}</small>
+                    </span>
+                  </button>
+                </div>
+                <div role="gridcell">
+                  <button
+                    type="button"
+                    className="remove-recent"
+                    aria-label={"Remover " + place.label + " dos recentes"}
+                    title="Remover dos recentes"
+                    onClick={() => remove(place)}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {!!results.length && (
         <section
           className="suggestions"

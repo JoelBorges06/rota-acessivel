@@ -949,6 +949,7 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.history [role="grid"],
 .suggestions [role="listbox"] {
   max-height: min(270px, 43dvh);
   overflow: auto;
@@ -1131,7 +1132,7 @@
   background: var(--brand);
   color: white;
 }
-.planner :is(.choices, .picker-options, dialog, aside) {
+.planner :is(.choices, .picker-options, dialog, aside, .history [role="grid"]) {
   scrollbar-width: thin;
   scrollbar-color: #47978b #edf6f4;
 }
@@ -1142,20 +1143,40 @@
   .planner aside::-webkit-scrollbar-button {
     display: none;
   }
-  .planner :is(.choices, .picker-options, dialog, aside) {
+  .planner
+    :is(.choices, .picker-options, dialog, aside, .history [role="grid"]) {
     scrollbar-width: auto;
     scrollbar-color: auto;
   }
-  .planner :is(.choices, .picker-options, dialog, aside)::-webkit-scrollbar {
+  .planner
+    :is(
+      .choices,
+      .picker-options,
+      dialog,
+      aside,
+      .history [role="grid"]
+    )::-webkit-scrollbar {
     width: 8px;
   }
   .planner
-    :is(.choices, .picker-options, dialog, aside)::-webkit-scrollbar-track {
+    :is(
+      .choices,
+      .picker-options,
+      dialog,
+      aside,
+      .history [role="grid"]
+    )::-webkit-scrollbar-track {
     background: #edf6f4;
     border-radius: 10px;
   }
   .planner
-    :is(.choices, .picker-options, dialog, aside)::-webkit-scrollbar-thumb {
+    :is(
+      .choices,
+      .picker-options,
+      dialog,
+      aside,
+      .history [role="grid"]
+    )::-webkit-scrollbar-thumb {
     background: #529d90;
     border-radius: 10px;
     min-height: 32px;
@@ -1204,4 +1225,39 @@
     max-height: none;
     overflow: visible;
   }
+}
+
+.history [role="row"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  border-radius: 12px;
+}
+.planner .history [role="row"]:is(:hover, :focus-within) {
+  background: #eef8f5;
+}
+.planner .history .reuse {
+  background: transparent;
+  padding-right: 3px;
+}
+.planner .history .remove-recent {
+  min-height: 40px;
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+  color: #527871;
+}
+.planner .history .remove-recent svg {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  color: inherit;
+}
+.planner .history .remove-recent:is(:hover, :focus-visible) {
+  color: #004e46;
+  background: #d6eee7;
+}
+.planner .history button:focus-visible {
+  outline: 2px solid #00645c;
+  outline-offset: -2px;
 }

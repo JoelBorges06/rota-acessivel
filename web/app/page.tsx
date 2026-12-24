@@ -721,6 +721,7 @@ export default function Page() {
           <section className="places" aria-label="Endereços no Brasil">
             {points.map((p, i) => (
               <Address
+                account={account}
                 key={fieldKeys[i]}
                 region={region}
                 index={i}
