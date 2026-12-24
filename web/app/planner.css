@@ -181,7 +181,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 19px 25px 24px;
-  scrollbar-width: thin;
 }
 .report {
   right: 28px;
@@ -1070,13 +1069,44 @@
   padding-bottom: 10px;
   border-bottom: 1px solid #e1eeea;
 }
-.planner .matches button {
-  font-size: 14px;
-  padding: 7px 11px;
-  background: #eef8f5;
+.recent-city {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
   border-radius: 12px;
-  min-height: 40px;
+  background: #eef8f5;
+  border: 1px solid #c9e3dd;
 }
+.planner .recent-city button {
+  font-size: 14px;
+  padding: 6px 0 6px 11px;
+  min-height: 38px;
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.planner .recent-city button:first-child:hover {
+  text-decoration: underline;
+}
+.planner .recent-city .remove-recent {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-width: 34px;
+  color: #527871;
+  flex: none;
+}
+.planner .remove-recent svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.1;
+}
+.planner .recent-city .remove-recent:is(:hover, :focus-visible) {
+  background: #d6eee7;
+  color: #004e46;
+}
+
 .planner .regions small:empty {
   display: none;
 }
@@ -1101,29 +1131,42 @@
   background: var(--brand);
   color: white;
 }
-.planner :is(.choices, .picker-options, dialog) {
+.planner :is(.choices, .picker-options, dialog, aside) {
   scrollbar-width: thin;
   scrollbar-color: #47978b #edf6f4;
 }
 @supports selector(::-webkit-scrollbar) {
-  .planner :is(.choices, .picker-options, dialog) {
+  .planner aside::-webkit-scrollbar-track {
+    margin-block: 22px;
+  }
+  .planner aside::-webkit-scrollbar-button {
+    display: none;
+  }
+  .planner :is(.choices, .picker-options, dialog, aside) {
     scrollbar-width: auto;
     scrollbar-color: auto;
   }
-  .planner :is(.choices, .picker-options, dialog)::-webkit-scrollbar {
+  .planner :is(.choices, .picker-options, dialog, aside)::-webkit-scrollbar {
     width: 8px;
   }
-  .planner :is(.choices, .picker-options, dialog)::-webkit-scrollbar-track {
+  .planner
+    :is(.choices, .picker-options, dialog, aside)::-webkit-scrollbar-track {
     background: #edf6f4;
     border-radius: 10px;
   }
-  .planner :is(.choices, .picker-options, dialog)::-webkit-scrollbar-thumb {
+  .planner
+    :is(.choices, .picker-options, dialog, aside)::-webkit-scrollbar-thumb {
     background: #529d90;
     border-radius: 10px;
     min-height: 32px;
   }
   .planner
-    :is(.choices, .picker-options, dialog)::-webkit-scrollbar-thumb:hover {
+    :is(
+      .choices,
+      .picker-options,
+      dialog,
+      aside
+    )::-webkit-scrollbar-thumb:hover {
     background: #00645c;
   }
 }

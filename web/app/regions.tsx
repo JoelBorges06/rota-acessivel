@@ -12,6 +12,7 @@ const normalize = (s: string) =>
     .toLowerCase()
     .trim();
 const key = "rota-region-v1";
+const currentKey = "rota-active-region";
 function remembered(): string[] {
   try {
     const list = JSON.parse(localStorage.getItem(key) || "[]");
@@ -80,6 +81,17 @@ export default function Regions({
   const restored = useRef(false);
   const trip = useRef(hasTrip);
   trip.current = hasTrip;
+  function removeRecent(id: string) {
+    const next = recent.filter((item) => item !== id);
+    setRecent(next);
+    try {
+      // Older installations stored the active region as the first history item.
+      if (!localStorage.getItem(currentKey) && recent[0])
+        localStorage.setItem(currentKey, recent[0]);
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+    search.current?.focus({ preventScroll: true });
+  }
   function apply(id: string, next: Area, restoring = false) {
     if (restoring && trip.current) return;
     if (
@@ -92,6 +104,7 @@ export default function Regions({
     const history = [id, ...remembered().filter((i) => i !== id)].slice(0, 5);
     setRecent(history);
     try {
+      localStorage.setItem(currentKey, id);
       localStorage.setItem(key, JSON.stringify(history));
     } catch {}
     restored.current = true;
@@ -154,9 +167,12 @@ export default function Regions({
     const initial = request.current;
     const saved = remembered();
     setRecent(saved);
+    let active = saved[0];
+    try {
+      active = localStorage.getItem(currentKey) || active;
+    } catch {}
     const show = () => {
-      if (live && !restored.current && !saved.length)
-        dialog.current?.showModal();
+      if (live && !restored.current && !active) dialog.current?.showModal();
     };
     if (!document.querySelector(".opening")) show();
     const observer = new MutationObserver(() => {
@@ -173,20 +189,19 @@ export default function Regions({
       .then((list: City[]) => {
         if (!live) return;
         setCities(list);
-        if (restored.current || !saved.length || initial !== request.current)
-          return;
+        if (restored.current || !active || initial !== request.current) return;
         restored.current = true;
-        if (saved[0] === "gps") {
+        if (active === "gps") {
           void gps(list, true);
           return;
         }
-        const next = area(saved[0], list);
+        const next = area(active, list);
         if (next && !trip.current) update.current(next);
       })
       .catch(() => {
         if (live) {
           setNotice("Não foi possível carregar o catálogo de cidades.");
-          if (saved.length && !restored.current) dialog.current?.showModal();
+          if (active && !restored.current) dialog.current?.showModal();
         }
       });
     return () => {
@@ -359,9 +374,20 @@ export default function Regions({
                     {recent
                       .filter((i) => Number(i))
                       .map((id) => (
-                        <button key={id} onClick={() => choose(id)}>
-                          {area(id, cities)?.name}
-                        </button>
+                        <span className="recent-city" key={id}>
+                          <button type="button" onClick={() => choose(id)}>
+                            {area(id, cities)?.name}
+                          </button>
+                          <button
+                            type="button"
+                            className="remove-recent"
+                            aria-label={`Remover ${area(id, cities)?.name} dos recentes`}
+                            title="Remover dos recentes"
+                            onClick={() => removeRecent(id)}
+                          >
+                            <Icon name="close" />
+                          </button>
+                        </span>
                       ))}
                   </div>
                 </>
