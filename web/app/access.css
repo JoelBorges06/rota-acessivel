@@ -16,22 +16,59 @@
 .planner dialog:is(.reader, .gps-check)::backdrop {
   backdrop-filter: blur(2px);
 }
-.planner .read-toggle {
-  display: flex;
-  gap: 8px;
+.planner .reader .read-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px;
+  gap: 3px 10px;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  padding: 12px 14px;
+  border: 1px solid #b9cfcd;
+  border-radius: 14px;
   align-items: center;
   justify-content: space-between;
   width: 100%;
   margin: 8px 0;
   color: #103538;
 }
-.read-toggle span {
+.planner .reader .read-toggle span {
+  grid-column: 1;
   font-size: 14px;
   color: #425e61;
 }
-.planner .read-toggle[aria-pressed="true"] {
+.planner .reader .read-toggle[aria-pressed="true"] {
   background: #e5f7f1;
   border-color: var(--brand);
+}
+.planner .reader .read-toggle::after {
+  content: "";
+  grid-area: 1 / 2 / 3 / 3;
+  width: 46px;
+  height: 26px;
+  border-radius: 20px;
+  background: radial-gradient(
+      circle at 13px center,
+      white 9px,
+      transparent 10px
+    )
+    #587376;
+}
+.planner .reader .read-toggle[aria-pressed="true"]::after {
+  background: radial-gradient(
+      circle at 33px center,
+      var(--lime) 9px,
+      transparent 10px
+    )
+    var(--brand);
+}
+.contrast-mode .planner .reader .read-toggle[aria-pressed="true"]::after {
+  background: radial-gradient(
+      circle at 33px center,
+      #073936 9px,
+      transparent 10px
+    )
+    var(--lime);
 }
 .check-map {
   height: clamp(170px, 34dvh, 320px);
