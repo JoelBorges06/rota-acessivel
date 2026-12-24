@@ -294,6 +294,18 @@
   outline: 2px solid #e4ff65;
   outline-offset: -2px;
 }
+.contrast-mode .planner aside .route-choice input[type="checkbox"] {
+  background: #657e81 !important;
+}
+.contrast-mode .planner aside .route-choice input[type="checkbox"]:checked {
+  background: var(--lime) !important;
+}
+.contrast-mode .planner aside .route-choice input:checked::before {
+  background: #073936;
+}
+.contrast-mode .planner aside .route-options summary span {
+  background: #005747;
+}
 .contrast-mode .planner input::placeholder {
   color: #d7e5ed !important;
 }
