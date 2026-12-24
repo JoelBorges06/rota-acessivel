@@ -5,6 +5,7 @@ import { rankAddresses } from "../../src/address-rank";
 import { nearbyPoint, refreshNearby, position, type Area } from "./location";
 import Icon from "./planner-icon";
 import { formatPlace, type Place } from "./place";
+import { addressAt } from "./reverse";
 async function findPlaces(
   query: string,
   region: Area,
@@ -140,9 +141,38 @@ export default function Address({
     input.current?.focus({ preventScroll: true });
     setRecent(rest);
   }
-  const [text, setText] = useState(
-    () => point?.map((v) => v.toFixed(5)).join(", ") || "",
-  );
+  const [text, setText] = useState("");
+  const namedPoint = useRef<Point | null>(null);
+  const gpsPoint = useRef<Point | null>(null);
+  const [lookup, setLookup] = useState<"idle" | "found" | "missing">("idle");
+  useLayoutEffect(() => {
+    setLookup("idle");
+    if (!point || point === namedPoint.current) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    let current = true;
+    const start = window.setTimeout(() => {
+      addressAt(point, controller.signal)
+        .catch(() => "")
+        .then((label) => {
+          window.clearTimeout(timeout);
+          if (!current) return;
+          setText(
+            label ||
+              (point === gpsPoint.current
+                ? "Minha localização"
+                : "Ponto marcado no mapa"),
+          );
+          setLookup(label ? "found" : "missing");
+        });
+    }, 150);
+    return () => {
+      window.clearTimeout(start);
+      current = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [point]);
   const [results, setResults] = useState<Place[]>([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -203,14 +233,15 @@ export default function Address({
       (coords) => {
         if (n !== seq.current) return;
         const { latitude, longitude, accuracy } = coords;
-        setText("Minha localização");
+        setText("");
+        gpsPoint.current = [latitude, longitude];
         setLoading(false);
         setMessage(
           "Precisão estimada de " +
             Math.ceil(accuracy) +
             " m. Confira o ponto A no mapa.",
         );
-        latestChoose.current([latitude, longitude]);
+        latestChoose.current(gpsPoint.current);
       },
       (error) => fail(error?.code),
     );
@@ -255,6 +286,7 @@ export default function Address({
     );
     searching.current = false;
     edit(place.label);
+    namedPoint.current = place.point;
     choose(place.point);
     if (
       !index &&
@@ -333,8 +365,14 @@ export default function Address({
         <label htmlFor={id}>
           {title}
           {point ? " ✓" : ""}
+          {lookup === "found" && <span className="approx"> · Aproximado</span>}
         </label>
-        <div className="flex gap-2">
+        <div className={point && text ? "filled-address" : "flex gap-2"}>
+          {point && text && (
+            <span aria-hidden="true">
+              {text.replace(/(\d{5})-(\d{3})$/, "$1‑$2")}
+            </span>
+          )}
           <input
             id={id}
             ref={input}
@@ -382,7 +420,13 @@ export default function Address({
             autoComplete="off"
             disabled={disabled}
             maxLength={160}
-            placeholder={index ? "Para onde você vai?" : "De onde você sai?"}
+            placeholder={
+              point
+                ? "Buscando endereço…"
+                : index
+                  ? "Para onde você vai?"
+                  : "De onde você sai?"
+            }
             value={text}
             onChange={(e) => {
               edit(e.target.value);
@@ -397,7 +441,7 @@ export default function Address({
             }}
             className="min-w-0 cursor-text"
           />
-          {text && (
+          {(text || point) && (
             <button
               type="button"
               disabled={disabled}
@@ -447,7 +491,14 @@ export default function Address({
         </span>
       </form>
       <small className="address-status" role="status">
-        {message}
+        {[
+          message,
+          lookup === "missing"
+            ? title + ": endereço indisponível. O ponto foi mantido."
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
       </small>
 
       {!!recent.length && (

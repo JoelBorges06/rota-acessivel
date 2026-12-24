@@ -594,8 +594,10 @@ export default function Regions({
               ou do GPS, quando disponível.
               {!process.env.NEXT_PUBLIC_STATIC_SITE &&
                 " A busca manual usa o Nominatim."}{" "}
-              A ordenação por distância e o histórico dos últimos cinco
-              endereços escolhidos ficam no dispositivo.
+              Ao usar o GPS como origem ou marcar um ponto, o aplicativo envia
+              as coordenadas ao Photon para consultar o endereço aproximado. A
+              ordenação por distância e o histórico dos últimos cinco endereços
+              escolhidos ficam no dispositivo.
             </p>
             <p>
               <strong>Rotas a pé.</strong> O OSRM recebe as coordenadas da rota.

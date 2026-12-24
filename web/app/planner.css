@@ -265,6 +265,34 @@
 .place input::placeholder {
   color: #536c72;
 }
+.place .approx {
+  font-weight: 400;
+  color: #456364;
+}
+.place .filled-address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.filled-address > span,
+.filled-address input {
+  grid-area: 1/1;
+  min-width: 0;
+}
+.filled-address > span {
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  font-size: 15px;
+  color: #123a3a;
+  pointer-events: none;
+}
+.filled-address:not(:focus-within) input,
+.filled-address:has(input:focus) > span,
+.filled-address:has(button:focus) input {
+  opacity: 0;
+}
+.filled-address button {
+  grid-area: 1/2;
+}
 .place > div button {
   border: 0;
   background: transparent;
@@ -285,8 +313,9 @@
 }
 .swap {
   grid-column: 2;
-  grid-row: 1 / 3;
-  align-self: center;
+  grid-row: 1;
+  align-self: end;
+  transform: translateY(calc(50% + 5px));
   width: 44px;
   height: 44px;
   justify-content: center;
