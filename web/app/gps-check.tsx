@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import type { Point } from "../../src/routing";
 import type { Map as MapInstance, Marker } from "maplibre-gl";
-import { streetStyle } from "./map-style";
+import { followTheme, streetStyle } from "./map-style";
 import Icon from "./planner-icon";
 type Review = {
   start: Point;
@@ -48,6 +48,7 @@ function GpsCheck({ review, close }: { review: Review; close: () => void }) {
           center: [lon, lat],
           zoom: review.accuracy > 300 ? 13 : 16,
         }));
+        followTheme(m);
         m.addControl(new ml.NavigationControl({ showCompass: false }));
         const pin = (marker.current = new ml.Marker({
           draggable: true,

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { streetStyle } from "./map-style";
+import { followTheme, streetStyle } from "./map-style";
 import ml from "maplibre-gl";
 import Navigation from "./navigation";
 import { slopeSegments } from "../../src/routing";
@@ -59,6 +59,7 @@ export default function MapView({
       return;
     }
     m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
+    followTheme(m);
     m.on("load", () => {
       (window as Window & { rotaMapReady?: boolean }).rotaMapReady = true;
       window.dispatchEvent(new Event("rota-map-ready"));
