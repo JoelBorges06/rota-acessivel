@@ -206,21 +206,31 @@ export default function Regions({
     const initial = request.current;
     const saved = remembered();
     setRecent(saved);
-    let active = saved[0];
-    try {
-      active = localStorage.getItem(currentKey) || active;
-    } catch {}
+    // On the website, history is for suggestions only. Only the installed
+    // app restores a region or GPS automatically.
+    const native = window as Window & {
+      rotaNative?: boolean;
+      ReactNativeWebView?: unknown;
+    };
+    let active: string | undefined;
+    if (native.rotaNative || native.ReactNativeWebView) {
+      active = saved[0];
+      try {
+        active = localStorage.getItem(currentKey) || active;
+      } catch {}
+    }
     const show = () => {
       if (live && !restored.current && !active) dialog.current?.showModal();
     };
-    if (!document.querySelector(".opening")) show();
     const observer = new MutationObserver(() => {
       if (!document.querySelector(".opening")) {
         observer.disconnect();
         show();
       }
     });
-    observer.observe(document.body, { childList: true });
+    if (document.querySelector(".opening"))
+      observer.observe(document.body, { childList: true });
+    else show();
     fetch((process.env.NEXT_PUBLIC_PAGES_PATH || "") + "/cidades.json", {
       signal: AbortSignal.timeout(12000),
     })
