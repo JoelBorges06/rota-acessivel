@@ -1143,7 +1143,7 @@ export default function Page() {
           é enviado ao Photon para sugerir endereços. A busca usa uma referência
           aproximada da região ou do GPS, quando disponível. A ordenação por
           proximidade é feita no dispositivo.
-          {!pages && " A busca manual usa o Nominatim."} · ©{" "}
+          {!process.env.NEXT_PUBLIC_STATIC_SITE && " A busca manual usa o Nominatim."} · ©{" "}
           <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
           Rotas a pé. Só analisamos os registros disponíveis a até 25 m. Um
           trecho sem relatos pode ter barreiras. Coordenadas da rota são

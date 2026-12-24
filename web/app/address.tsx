@@ -23,7 +23,7 @@ async function findPlaces(
             (v, i) => v >= region.bounds![0][i] && v <= region.bounds![1][i],
           )));
   const center = inRegion ? near : region.zoom > 4 ? region.center : null;
-  if (!automatic && !process.env.NEXT_PUBLIC_PAGES_PATH)
+  if (!automatic && !process.env.NEXT_PUBLIC_STATIC_SITE)
     return fetch("/enderecos", {
       method: "POST",
       signal,
