@@ -23,6 +23,9 @@ input,
 select {
   width: 100%;
 }
+input:read-write {
+  cursor: text;
+}
 button {
   font-weight: 600;
 }
