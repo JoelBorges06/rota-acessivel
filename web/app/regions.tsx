@@ -98,7 +98,7 @@ export default function Regions({
   const [cities, setCities] = useState<City[]>([]),
     [uf, setUf] = useState(""),
     [query, setQuery] = useState(""),
-    [city, setCity] = useState(""),
+    [choice, setChoice] = useState(""),
     [notice, setNotice] = useState(""),
     [pending, setPending] = useState(false),
     [recent, setRecent] = useState<string[]>([]),
@@ -108,6 +108,7 @@ export default function Regions({
   const trip = useRef(hasTrip);
   trip.current = hasTrip;
   function removeRecent(id: string) {
+    if (choice === id) setChoice("");
     const next = recent.filter((item) => item !== id);
     setRecent(next);
     try {
@@ -131,7 +132,7 @@ export default function Regions({
       localStorage.setItem(key, JSON.stringify(history));
     } catch {}
     setQuery("");
-    setCity("");
+    setChoice("");
     setUf("");
     dialog.current?.close();
     update.current(next, origin);
@@ -235,27 +236,24 @@ export default function Regions({
   const term = normalize(query);
   function filterPlaces(value: string) {
     setQuery(value);
-    setCity("");
+    setChoice("");
     if (list.current) list.current.scrollTop = 0;
   }
-  const previous = cities.find((c) => String(c[0]) === recent[0]);
+  function toggleChoice(id: string) {
+    setChoice((current) => (current === id ? "" : id));
+  }
   const matches = uf
     ? []
     : Object.entries(states).filter(
         ([id, name]) =>
           normalize(name).includes(term) || id.toLowerCase().startsWith(term),
       );
-  const selectedUf =
-    matches.length === 1
-      ? matches[0][0]
-      : matches.find(([id]) => id.toLowerCase() === term)?.[0] ||
-        (!term
-          ? previous?.[2] || (recent[0] in states && recent[0]) || ""
-          : "");
+  const selectedUf = Object.hasOwn(states, choice) ? choice : "";
+  const city = selectedUf ? "" : choice;
   function switchStage(id: string) {
     setUf(id);
     setQuery("");
-    setCity(previous?.[2] === id ? String(previous[0]) : "");
+    setChoice("");
     requestAnimationFrame(() => {
       if (list.current) list.current.scrollTop = 0;
       search.current?.focus({ preventScroll: true });
@@ -326,7 +324,7 @@ export default function Regions({
           if (list.current) list.current.scrollTop = 0;
           setQuery("");
           setUf("");
-          setCity("");
+          setChoice("");
         }}
       >
         <div className="between">
@@ -415,7 +413,12 @@ export default function Regions({
                       .filter((i) => Number(i))
                       .map((id) => (
                         <span className="recent-city" key={id}>
-                          <button type="button" onClick={() => choose(id)}>
+                          <button
+                            type="button"
+                            aria-pressed={city === id}
+                            onClick={() => toggleChoice(id)}
+                          >
+                            {city === id && "✓ "}
                             {area(id, cities)?.name}
                           </button>
                           <button
@@ -437,7 +440,7 @@ export default function Regions({
                 className="pick"
                 key={id}
                 aria-pressed={id === selectedUf}
-                onClick={() => switchStage(id)}
+                onClick={() => toggleChoice(id)}
               >
                 <span className="abbr">{id}</span>
                 {name}
@@ -450,14 +453,7 @@ export default function Regions({
                 className="pick"
                 aria-pressed={city === String(c[0])}
                 key={c[0]}
-                onClick={() => {
-                  setCity(String(c[0]));
-                  if (!uf) {
-                    setUf(c[2]);
-                    setQuery("");
-                    if (list.current) list.current.scrollTop = 0;
-                  }
-                }}
+                onClick={() => toggleChoice(String(c[0]))}
               >
                 <Icon name="pin" />
                 {uf ? c[1] : label(c)}
@@ -495,10 +491,10 @@ export default function Regions({
           <>
             <button
               className="go"
-              disabled={!selectedUf}
-              onClick={() => switchStage(selectedUf)}
+              disabled={!choice}
+              onClick={() => (city ? choose(city) : switchStage(selectedUf))}
             >
-              Escolher cidade
+              {city ? "Confirmar cidade" : "Escolher cidade"}
               <Icon name="arrow" />
             </button>
             <button className="all-area" onClick={() => choose("BR")}>
