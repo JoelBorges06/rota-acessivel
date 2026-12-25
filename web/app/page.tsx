@@ -1,4 +1,16 @@
 "use client";
+import {
+  Trips,
+  Pace,
+  Compare,
+  Share,
+  Connection,
+  useLibrary,
+  minutes,
+  parseTrip,
+} from "./trips";
+import { Reports, Photo } from "./reports";
+import { Offline } from "./offline";
 import dynamic from "next/dynamic";
 import { Reading, Assessment } from "./access";
 import "./access.css";
@@ -11,12 +23,14 @@ import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
 import "./light.css";
 import "./dark.css";
+import "./tools.css";
 import Picker from "./picker";
 import Address, { selectedPoint, selectedGps } from "./address";
 import { turnsFromSteps, type Step } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
 import {
+  samples,
   locate,
   rank,
   type Terrain,
@@ -53,7 +67,21 @@ const pilot = (sample as Route[]).map((r, i) => ({
 }));
 const percent = (value: number) =>
   value.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%";
-function TerrainChart({ data, local }: { data: Terrain; local: boolean }) {
+function TerrainChart({
+  data,
+  local,
+  focus,
+}: {
+  focus: (index: number) => void;
+  data: Terrain;
+  local: boolean;
+}) {
+  const [cursor, move] = useState<{ data: Terrain; i: number }>();
+  const index = cursor?.data === data ? cursor.i : undefined;
+  function inspect(i: number) {
+    move({ data, i });
+    focus(i);
+  }
   const { levels, start, end, step, peak } = data;
   const low = Math.min(...levels),
     high = Math.max(...levels);
@@ -67,7 +95,22 @@ function TerrainChart({ data, local }: { data: Terrain; local: boolean }) {
   return (
     <section className="my-3 rounded-xl bg-slate-50 p-3 text-sm">
       <h3 className="font-semibold">Perfil de elevação estimado</h3>
-      <svg viewBox="0 0 300 72" className="w-full my-1" aria-hidden="true">
+      <svg
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          inspect(
+            Math.round(
+              Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) *
+                (levels.length - 1),
+            ),
+          );
+        }}
+        style={{ cursor: "crosshair" }}
+        preserveAspectRatio="none"
+        viewBox="0 0 300 72"
+        className="w-full my-1"
+        aria-hidden="true"
+      >
         <polygon points={"0,72 " + line + " 300,72"} fill="#ccece3" />
         <polyline points={line} stroke="#006854" strokeWidth="2" fill="none" />
         <polyline
@@ -79,7 +122,34 @@ function TerrainChart({ data, local }: { data: Terrain; local: boolean }) {
           strokeWidth="3"
           fill="none"
         />
+        {index !== undefined && (
+          <line
+            x1={x(index)}
+            x2={x(index)}
+            y1={0}
+            y2={72}
+            stroke="#c13668"
+            strokeWidth={3}
+          />
+        )}
       </svg>
+      <input
+        type="range"
+        aria-label="Explorar elevação no mapa"
+        min={0}
+        max={levels.length - 1}
+        value={index ?? 0}
+        onChange={(e) => inspect(Number(e.target.value))}
+        className="w-full"
+      />
+      <small aria-live="polite">
+        {index === undefined
+          ? "Toque no gráfico ou mova o controle para localizar um trecho."
+          : Math.round(index * step) +
+            " m do início · Altitude estimada " +
+            Math.round(levels[index]) +
+            " m"}
+      </small>
       <div className="flex justify-between text-xs mb-2">
         <span>A · {Math.round(levels[0])} m</span>
         <span>B · {Math.round(levels.at(-1)!)} m</span>
@@ -223,6 +293,26 @@ export default function Page() {
   const [profile, setProfile] = useState("Cadeira de rodas"),
     [avoid, setAvoid] = useState(defaults("Cadeira de rodas"));
   const [account, setAccount] = useState("");
+  const library = useLibrary(account);
+  const [highlight, highlightAt] = useState<{ route: Route; point: Point }>();
+  const [shared, setShared] = useState<[Point, Point]>();
+  useEffect(() => {
+    function check() {
+      setShared(parseTrip(location.hash));
+    }
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, []);
+  function restore(next: (Point | null)[]) {
+    reset(false);
+    setPoints(next);
+    say(
+      next.every(Boolean)
+        ? "Confira os pontos e calcule o percurso."
+        : "Complete o trajeto.",
+    );
+  }
   const [limit, setLimit] = useState<string | null>(null);
   const maxGrade =
     limit === null
@@ -238,9 +328,18 @@ export default function Page() {
   const active = useRef("");
   const [retry, setRetry] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [processing, prepare] = useState(false);
+  const [photo, setPhoto] = useState<string>(),
+    [publish, setPublish] = useState(false);
+
   const [type, setType] = useState("Escada"),
     [draft, setDraft] = useState<Point>(),
     [adding, setAdding] = useState(false);
+  useEffect(() => {
+    prepare(false);
+    setPhoto(undefined);
+    setPublish(false);
+  }, [adding, account, demo]);
   const [msg, say] = useState(
       "Busque os endereços ou marque os pontos no mapa.",
     ),
@@ -645,6 +744,7 @@ export default function Page() {
         new AbortController().signal,
       );
       if (n !== seq.current) return;
+      library.remember(points[0]!, points[1]!);
       setRoutes(options);
       select(0);
       say("Percursos a pé. Confira as barreiras e as condições da calçada.");
@@ -661,7 +761,12 @@ export default function Page() {
   async function change(remove?: number) {
     if (busy) return;
     setBusy(true);
-    const added = { type, p: draft! };
+    const added = {
+      type,
+      p: draft!,
+      photo: demo ? undefined : photo,
+      shared: !!token && publish && !demo,
+    };
     try {
       let next =
         remove === undefined
@@ -694,6 +799,7 @@ export default function Page() {
   }
   return (
     <main className={"planner" + (collapsed ? " compact" : "")}>
+      <Connection />
       <header style={{ backgroundImage: "url(" + contours.src + ")" }}>
         <h1>
           <img src={pages + "/rota.svg"} width={52} height={52} alt="" />
@@ -760,6 +866,39 @@ export default function Page() {
             </button>
           </section>
         )}
+        {shared && (
+          <section className="tools">
+            Trajeto compartilhado ·{" "}
+            {shared.map((p) => p.join(", ")).join(" → ")}
+            <button
+              disabled={busy}
+              onClick={() => {
+                restore(shared);
+                setShared(undefined);
+                history.replaceState(null, "", location.pathname);
+              }}
+            >
+              Usar pontos
+            </button>
+            <button
+              onClick={() => {
+                setShared(undefined);
+                history.replaceState(null, "", location.pathname);
+              }}
+            >
+              Ignorar
+            </button>
+          </section>
+        )}
+        {!demo && (
+          <Trips
+            library={library}
+            points={points}
+            restore={restore}
+            disabled={busy || adding}
+          />
+        )}
+        <Pace library={library} />
         <Picker
           value={profile}
           disabled={loading || saving}
@@ -976,6 +1115,20 @@ export default function Page() {
             ) : null}
           </div>
         )}
+        {current && ranked.length > 1 && (
+          <Compare
+            rows={ranked}
+            selected={current}
+            speed={library.data.speed}
+            select={(i) => {
+              if (ranked[i] !== current) newSession((s) => s + 1);
+              select(i);
+            }}
+          />
+        )}
+        {current && start && end && !demo && (
+          <Share key={String(points)} a={start} b={end} />
+        )}
         {ranked.map((v, i) => (
           <button
             key={i}
@@ -988,7 +1141,7 @@ export default function Page() {
           >
             <strong>
               {i === 0 && "Sugerida · "}
-              {v.route.min} min · {v.route.m} m
+              {minutes(v.route.m, library.data.speed)} min · {v.route.m} m
             </strong>
             {v.route.detour && (
               <small className="font-semibold text-teal-800">
@@ -1021,6 +1174,13 @@ export default function Page() {
         )}
         {current?.route.terrain && (
           <TerrainChart
+            focus={(i) => {
+              const point = samples(current.route.path)?.points[i];
+              if (point) {
+                highlightAt({ point, route: current.route });
+                if (window.innerWidth < 768) setCollapsed(true);
+              }
+            }}
             data={current.route.terrain}
             local={current.route.localTerrain ?? !!grid?.local}
           />
@@ -1090,6 +1250,13 @@ export default function Page() {
           </button>
         )}
 
+        {!demo && (
+          <Offline
+            name={start ? "Origem" : region.name}
+            center={start ?? (region.zoom > 4 ? region.center : undefined)}
+            route={current?.route}
+          />
+        )}
         {demo &&
           ["Escada", "Ladeira"].map((barrier) => (
             <button
@@ -1125,31 +1292,46 @@ export default function Page() {
         {adding && (
           <section>
             <Picker obstacle value={type} disabled={busy} onChange={setType} />
+            {!demo && (
+              <Photo
+                key={account}
+                processing={prepare}
+                preview={photo}
+                onChange={setPhoto}
+              />
+            )}
+            {token && !demo && (
+              <label className="tools">
+                <input
+                  type="checkbox"
+                  checked={publish}
+                  onChange={(e) => setPublish(e.target.checked)}
+                />
+                Compartilhar tipo, posição e foto com outras contas para
+                confirmação
+              </label>
+            )}
             <small>
               {draft?.map((v) => v.toFixed(5)).join(", ") || "Posição pendente"}
             </small>
             <button
               className="primary w-full my-2"
-              disabled={!draft || busy}
+              disabled={!draft || busy || processing}
               onClick={() => change()}
             >
               {demo ? "Aplicar teste" : "Salvar obstáculo"}
             </button>
           </section>
         )}
-        {items.map((o, i) => (
-          <div className="flex justify-between items-center my-2" key={i}>
-            {o.type}
-            <button
-              disabled={busy}
-              onClick={() => {
-                if (confirm("Excluir este obstáculo?")) change(i);
-              }}
-            >
-              Excluir
-            </button>
-          </div>
-        ))}
+        <Reports
+          key={account + String(demo)}
+          token={demo ? "" : token}
+          items={items}
+          request={request}
+          remove={change}
+          refresh={setReports}
+          busy={busy}
+        />
         {auth && !demo && (
           <details>
             <summary>Conta</summary>
@@ -1268,6 +1450,12 @@ export default function Page() {
         )}
       </aside>
       <MapView
+        eco={library.data.eco}
+        highlight={
+          highlight && highlight.route === current?.route
+            ? highlight.point
+            : undefined
+        }
         checking={!settled || searching}
         region={region}
         points={points}

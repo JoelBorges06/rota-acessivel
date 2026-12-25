@@ -62,6 +62,38 @@ async function test() {
     assert.ok(!(await auth.signOut()).error);
     const second = await auth.signUp({ email: other, password: randomUUID() });
     if (second.error) throw second.error;
+    const otherToken = second.data.session.access_token;
+    const call = (key, path, method = "GET", body) =>
+      fetch("http://127.0.0.1:3001/" + path, {
+        method,
+        headers: {
+          Authorization: "Bearer " + key,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    const photo = "data:image/jpeg;base64,/9j/2Q==";
+    const create = async (shared) => {
+      const res = await call(otherToken, "obstacles", "POST", {
+        type: "Escada",
+        p: [-13, -38.5],
+        shared,
+        photo,
+      });
+      assert.equal(res.status, 201);
+      return (await res.json()).id;
+    };
+    const personal = await create(false),
+      publicId = await create(true);
+    assert.equal((await call(otherToken, "dashboard")).status, 401);
+    assert.equal(
+      (
+        await call(otherToken, "obstacles/" + publicId + "/check", "PUT", {
+          present: true,
+        })
+      ).status,
+      400,
+    );
     assert.deepEqual(
       await (await mobility(second.data.session.access_token)).json(),
       { profile: null, avoid: [] },
@@ -84,9 +116,42 @@ async function test() {
       avoid: [...profile.avoid, "Subida íngreme"],
     });
     console.log("Perfil restaurado após login e isolado por conta");
-    const response = await list(login.data.session.access_token);
+    const first = login.data.session.access_token;
+    assert.equal(
+      (await (await call(first, "obstacles/" + personal + "/photo")).json())
+        .photo,
+      null,
+    );
+    assert.equal(
+      (await (await call(first, "obstacles/" + publicId + "/photo")).json())
+        .photo,
+      photo,
+    );
+    assert.equal(
+      (
+        await call(first, "obstacles/" + personal + "/check", "PUT", {
+          present: true,
+        })
+      ).status,
+      400,
+    );
+    for (const present of [false, true, true])
+      assert.equal(
+        (
+          await call(first, "obstacles/" + publicId + "/check", "PUT", {
+            present,
+          })
+        ).status,
+        200,
+      );
+    const response = await list(first);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), []);
+    const visible = await response.json();
+    assert.ok(!visible.some((o) => o.id === personal));
+    const report = visible.find((o) => o.id === publicId);
+    assert.equal(report.confirmations, 1);
+    assert.equal(report.disputes, 0);
+    assert.equal(report.vote, true);
     console.log("Login e acesso à API OK");
     assert.ok(!(await auth.signOut({ scope: "local" })).error);
     assert.ok(!(await auth.getSession()).data.session);
@@ -108,6 +173,10 @@ async function test() {
             accounts,
           ])
         ).rows.map((r) => r.id);
+        await data.query(
+          "DELETE FROM obstacles WHERE owner_id=ANY($1::uuid[])",
+          [ids],
+        );
         await data.query(
           "DELETE FROM mobility_profiles WHERE owner_id=ANY($1::uuid[])",
           [ids],

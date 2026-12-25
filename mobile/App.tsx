@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { command, connect, endTrip } from "./navigation";
-import { Linking, Text, View } from "react-native";
+import { Share, Linking, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { locateDevice } from "./gps";
@@ -84,6 +84,19 @@ export default function App() {
                   void locateDevice(mode === "location").then(respond, () =>
                     respond({ error: "unavailable" }),
                   );
+                  return;
+                }
+                if (nativeEvent.data.startsWith("share:" + url + "#trajeto=")) {
+                  if (
+                    /^[-0-9.,]{7,80}$/.test(
+                      nativeEvent.data.split("#trajeto=")[1],
+                    )
+                  )
+                    void Share.share({
+                      message:
+                        "Confira este trajeto no Rota Acessível " +
+                        nativeEvent.data.slice(6),
+                    }).catch(() => {});
                   return;
                 }
                 command(nativeEvent.data);

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Mapas offline · Rota Acessível</title>
+  <style>
+    body {
+      font: 1rem system-ui;
+      color: #123943;
+      background: #f5fbfa;
+      margin: auto;
+      padding: 16px;
+      max-width: 720px;
+    }
+    button,
+    select,
+    a {
+      font: inherit;
+      padding: 12px;
+      border-radius: 12px;
+      background: #00645c;
+      color: white;
+      display: inline-block;
+      max-width: 100%;
+    }
+    canvas {
+      width: 100%;
+      background: #e3f0ec;
+      display: block;
+      margin: 12px 0;
+      border-radius: 16px;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #09232a;
+        color: white;
+      }
+    }
+  </style>
+  <h1>Mapas offline</h1>
+  <a href="./">Voltar ao site</a>
+  <select aria-label="Região salva"></select>
+  <p id="info"></p>
+  <canvas
+    width="900"
+    height="900"
+    aria-label="Ruas salvas com norte para cima"
+  ></canvas>
+  <p>
+    Mapa esquemático · Norte ↑ · Traçado salvo em azul, quando disponível.
+    Apenas consulta, sem navegação ou recálculo.
+  </p>
+  © OpenStreetMap e colaboradores · ODbL · openstreetmap.org/copyright
+  <script>
+    const list = JSON.parse(localStorage.getItem("rota-offline") || "[]"),
+      s = document.querySelector("select"),
+      ctx = document.querySelector("canvas").getContext("2d");
+    list.forEach((a, i) =>
+      s.add(
+        new Option(
+          a.name +
+            " · " +
+            a.date +
+            " · " +
+            a.center.map((n) => n.toFixed(3)).join(", "),
+          i,
+        ),
+      ),
+    );
+    if (location.hash) s.value = location.hash.slice(1);
+    function draw() {
+      const area = list[s.value];
+      if (!area) {
+        document.querySelector("#info").textContent = "Nenhuma região salva.";
+        return;
+      }
+      const [y, x] = area.center;
+      ctx.clearRect(0, 0, 900, 900);
+      function line(path, color, w) {
+        ctx.beginPath();
+        for (const [lat, lon] of path)
+          ctx.lineTo(
+            450 + (lon - x) * 50000 * Math.cos((y * Math.PI) / 180),
+            450 - (lat - y) * 50000,
+          );
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.stroke();
+      }
+      area.roads.forEach((r) => line(r, "#55716e", 3));
+      line(area.path, "#154acf", 9);
+      ctx.fillStyle = "#ab2435";
+      ctx.beginPath();
+      ctx.arc(450, 450, 10, 0, 7);
+      ctx.fill();
+      document.querySelector("#info").textContent =
+        "Centro em vermelho · " +
+        area.center.join(", ") +
+        " · Altura aproximada de 2 km.";
+    }
+    s.onchange = draw;
+    draw();
+  </script>
+</html>

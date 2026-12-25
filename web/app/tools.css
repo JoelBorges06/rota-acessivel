@@ -1,0 +1,108 @@
+.planner .tools {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #a6c8c3;
+  border-radius: 16px;
+  background: #f6fbfa;
+  color: #113b40;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.planner .tools summary,
+.planner .tools h3 {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 6px 0;
+}
+.planner .tools section {
+  border-top: 1px solid #99b7b6;
+  padding: 12px 0;
+}
+.planner .tools small {
+  display: block;
+  margin: 6px 0;
+  font-size: 0.82rem;
+  color: inherit;
+}
+.planner .tools > div,
+.planner .tools section > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0;
+}
+.planner .tools button {
+  border: 1px solid #9cbcb8;
+  padding: 8px 11px;
+  border-radius: 12px;
+  min-height: 44px;
+  color: #005c56;
+  background: white;
+  max-width: 100%;
+}
+.planner .tools button[aria-pressed="true"] {
+  background: #00645c;
+  color: white;
+}
+.planner .tools a {
+  display: block;
+  text-decoration: underline;
+  padding: 10px 0;
+}
+.planner .tools img {
+  max-height: 220px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+.planner .tools .grid-scroll {
+  display: block;
+  overflow-x: auto;
+  scrollbar-color: #448e84 transparent;
+}
+.tools th,
+.tools td {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid #8baead;
+  white-space: nowrap;
+}
+.tools th:first-child {
+  white-space: normal;
+  min-width: 105px;
+}
+.planner .tools input[type="checkbox"] {
+  width: 22px;
+  vertical-align: middle;
+  margin-right: 8px;
+  accent-color: #00645c;
+}
+.contrast-mode .planner .tools,
+.contrast-mode .planner .tools button {
+  background: #12343e;
+  color: #efffff;
+  border-color: #527e82;
+}
+.contrast-mode .planner .tools button[aria-pressed="true"] {
+  background: #e3fa81;
+  color: #09232c;
+}
+.planner .connection {
+  position: fixed;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 520px);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #583800;
+  color: #fff8df;
+  font-size: 14px;
+  z-index: 20;
+  pointer-events: none;
+}
+.planner .tools input[type="file"] {
+  width: 100%;
+  margin-block: 5px;
+}

@@ -11,6 +11,38 @@ const code = ts.transpileModule(
     },
   },
 ).outputText;
+const trips = {};
+const planner = ts.transpileModule(
+  fs.readFileSync("web/app/trips.tsx", "utf8"),
+  {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  },
+).outputText;
+new Function("exports", "require", planner)(trips, (name) =>
+  name === "./mobile-navigation" ? {} : require(name),
+);
+test("Ritmo e qualidade do GPS respeitam os limites", () => {
+  assert.equal(trips.minutes(1000, 4), 15);
+  assert.equal(trips.minutes(1000, 2), 30);
+  assert.deepEqual([15, 16, 30, 31].map(trips.quality), [
+    "Bom",
+    "Regular",
+    "Regular",
+    "Ruim",
+  ]);
+});
+test("Links de trajeto preservam pontos e recusam números inválidos", () => {
+  assert.deepEqual(trips.parseTrip("#trajeto=-13,-38,-12,-37"), [
+    [-13, -38],
+    [-12, -37],
+  ]);
+  for (const value of ["1,2,3,", "91,0,0,0", "0,NaN,0,0", "0,0,0,181", "1,2,3"])
+    assert.equal(trips.parseTrip("#trajeto=" + value), undefined);
+});
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 function gpsDevice(permission, enabled = true) {
@@ -219,6 +251,19 @@ function device(allowed = true) {
       }),
   };
 }
+test("Android repete a última instrução apenas na sessão ativa com voz", async () => {
+  const d = device();
+  await d.command("start");
+  await d.fix(0.0007);
+  const n = d.spoken.length;
+  await d.command("repeat");
+  assert.equal(d.spoken.length, n + 1);
+  assert.match(d.spoken.at(-1), /direita/);
+  await d.command("update", false);
+  await d.command("repeat");
+  assert.equal(d.spoken.length, n + 1);
+  await d.command("stop");
+});
 test("Android respeita o destino original mesmo em segundo plano", async () => {
   const d = device();
   await d.command("start", true, [0, 0.011]);

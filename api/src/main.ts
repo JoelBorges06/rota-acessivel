@@ -94,23 +94,77 @@ class Api {
   @Get("health") health() {
     return { status: "ok", configured: !!(auth && DATABASE_URL) };
   }
+  @Get("dashboard") async dashboard(@Headers("authorization") token: string) {
+    const user = await owner(token);
+    if (
+      !process.env.ROTA_ADMIN_IDS?.split(",")
+        .map((id) => id.trim())
+        .includes(user)
+    )
+      throw new UnauthorizedException();
+    const totals = await pool.query(
+      "SELECT count(*)::int reports, count(*) FILTER(WHERE shared)::int shared, (SELECT count(*)::int FROM (SELECT owner_id FROM obstacles UNION SELECT owner_id FROM mobility_profiles) AS accounts) users FROM obstacles",
+    );
+    const areas = await pool.query(
+      "SELECT round(ST_Y(geom)::numeric,1) lat,round(ST_X(geom)::numeric,1) lon,count(*)::int reports FROM obstacles GROUP BY 1,2 ORDER BY 3 DESC LIMIT 10",
+    );
+    return { ...totals.rows[0], areas: areas.rows };
+  }
+  @Put("obstacles/:id/check") async confirmReport(
+    @Headers("authorization") token: string,
+    @Param("id") id: string,
+    @Body() data: { present: boolean },
+  ) {
+    const user = await owner(token);
+    if (!/^\d{1,18}$/.test(id) || typeof data?.present !== "boolean")
+      throw new BadRequestException();
+    const result = await pool.query(
+      "INSERT INTO obstacle_checks(obstacle_id,voter,present) SELECT id,$2,$3 FROM obstacles WHERE id=$1 AND shared AND owner_id<>$2 ON CONFLICT(obstacle_id,voter) DO UPDATE SET present=EXCLUDED.present,checked_at=now()",
+      [id, user, data.present],
+    );
+    if (!result.rowCount) throw new BadRequestException();
+    return { ok: true };
+  }
+  @Get("obstacles/:id/photo") async photo(
+    @Headers("authorization") token: string,
+    @Param("id") id: string,
+  ) {
+    const user = await owner(token);
+    if (!/^\d{1,18}$/.test(id)) throw new BadRequestException();
+    const result = await pool.query(
+      "SELECT photo FROM obstacles WHERE id=$1 AND (owner_id=$2 OR shared)",
+      [id, user],
+    );
+    return { photo: result.rows[0]?.photo ?? null };
+  }
   @Get("obstacles") async list(@Headers("authorization") token: string) {
     const user = await owner(token);
     return (
       await pool.query(
-        "SELECT id, kind AS type, ARRAY[ST_Y(geom),ST_X(geom)] AS p FROM obstacles WHERE owner_id=$1 ORDER BY id DESC",
+        `SELECT o.id,o.kind AS type, ARRAY[ST_Y(o.geom),ST_X(o.geom)] AS p,o.shared,o.owner_id=$1 AS mine,o.photo IS NOT NULL AS "hasPhoto",
+ count(*) FILTER(WHERE c.present)::int AS confirmations,count(*) FILTER(WHERE NOT c.present)::int AS disputes,
+ bool_or(c.present) FILTER(WHERE c.voter=$1) AS vote
+ FROM obstacles o LEFT JOIN obstacle_checks c ON o.id=c.obstacle_id AND c.checked_at>now()-interval '30 days'
+ WHERE o.owner_id=$1 OR o.shared GROUP BY o.id ORDER BY o.id DESC`,
         [user],
       )
     ).rows;
   }
   @Post("obstacles") async create(
     @Headers("authorization") token: string,
-    @Body() data: { type: string; p: number[] },
+    @Body()
+    data: { type: string; p: number[]; shared?: boolean; photo?: string },
   ) {
     const user = await owner(token);
     if (
       typeof data?.type !== "string" ||
       !data.type.trim() ||
+      (data.photo != null &&
+        (typeof data.photo !== "string" ||
+          data.photo.length > 80000 ||
+          !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(
+            data.photo,
+          ))) ||
       data.type.length > 80 ||
       !Array.isArray(data.p) ||
       data.p.length !== 2 ||
@@ -121,8 +175,15 @@ class Api {
       throw new BadRequestException();
     return (
       await pool.query(
-        "INSERT INTO obstacles(owner_id,kind,geom) VALUES ($1,$2,ST_SetSRID(ST_MakePoint($3,$4),4326)) RETURNING id",
-        [user, data.type, data.p[1], data.p[0]],
+        "INSERT INTO obstacles(owner_id,kind,geom,shared,photo) VALUES ($1,$2,ST_SetSRID(ST_MakePoint($3,$4),4326),$5,$6) RETURNING id",
+        [
+          user,
+          data.type,
+          data.p[1],
+          data.p[0],
+          data.shared === true,
+          data.photo ?? null,
+        ],
       )
     ).rows[0];
   }

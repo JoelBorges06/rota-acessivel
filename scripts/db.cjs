@@ -62,7 +62,12 @@ async function main() {
   await admin.connect();
   try {
     await admin.query("BEGIN");
-    for (const f of ["01-schema.sql", "02-salvador.sql", "03-mobility.sql"])
+    for (const f of [
+      "01-schema.sql",
+      "02-salvador.sql",
+      "03-mobility.sql",
+      "04-community.sql",
+    ])
       await admin.query(readFileSync("db/" + f, "utf8"));
     const role = await admin.query(
       "SELECT rolsuper,rolcreatedb,rolcreaterole FROM pg_roles WHERE rolname='rota_api'",
@@ -78,7 +83,7 @@ async function main() {
         "O usuário rota_api tem privilégios administrativos inesperados.",
       );
     await admin.query(
-      "GRANT SELECT,INSERT,UPDATE ON mobility_profiles TO rota_api; GRANT USAGE ON SCHEMA public TO rota_api; GRANT SELECT ON edges TO rota_api; GRANT SELECT,INSERT,DELETE ON obstacles TO rota_api; GRANT USAGE ON SEQUENCE obstacles_id_seq TO rota_api; GRANT EXECUTE ON FUNCTION best_path(uuid,text[]) TO rota_api",
+      "GRANT SELECT,INSERT,UPDATE ON mobility_profiles TO rota_api; GRANT USAGE ON SCHEMA public TO rota_api; GRANT SELECT ON edges TO rota_api; GRANT SELECT,INSERT,DELETE ON obstacles TO rota_api; GRANT SELECT,INSERT,UPDATE ON obstacle_checks TO rota_api; GRANT USAGE ON SEQUENCE obstacles_id_seq TO rota_api; GRANT EXECUTE ON FUNCTION best_path(uuid,text[]) TO rota_api",
     );
     await admin.query("COMMIT");
   } finally {

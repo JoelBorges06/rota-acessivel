@@ -91,6 +91,7 @@ async function findPlaces(
 
 // Only deliberate selections enter history, never positions from automatic rerouting.
 const selections = new WeakMap<Point, number>();
+import { quality } from "./trips";
 export type GpsFix = { accuracy: number; adjusted: boolean };
 const gpsSelections = new WeakMap<Point, GpsFix>();
 export function selectedGps(point: Point, fix: GpsFix) {
@@ -557,7 +558,7 @@ export default function Address({
             fix &&
             (fix.adjusted
               ? "Ponto ajustado manualmente."
-              : `Precisão estimada de ${Math.ceil(fix.accuracy)} m. Confira o ponto ${index ? "B" : "A"} no mapa.`),
+              : `GPS · ${quality(fix.accuracy)} · Precisão estimada de ${Math.ceil(fix.accuracy)} m. Confira o ponto ${index ? "B" : "A"} no mapa.`),
           lookup === "missing"
             ? title + ": endereço indisponível. O ponto foi mantido."
             : "",

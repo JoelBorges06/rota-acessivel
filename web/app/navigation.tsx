@@ -1,3 +1,4 @@
+import { quality } from "./trips";
 import { rememberFix } from "./location";
 import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { guidancePlan, guidanceUpdate } from "../../src/guidance";
@@ -19,6 +20,7 @@ type Fix = {
   accuracy: number;
 };
 export default function Navigation({
+  eco,
   map,
   route,
   destination,
@@ -28,6 +30,7 @@ export default function Navigation({
   following,
 }: {
   map: ml.Map;
+  eco: boolean;
   route: Route;
   destination: Point;
   items: Obstacle[];
@@ -38,6 +41,7 @@ export default function Navigation({
   const path = route.path;
   const events = useMemo(() => guidancePlan(route, items), [route, items]);
   const spoken = useRef(new Set<string>());
+  const [last, remember] = useState("");
   const [voice, setVoice] = useState(true);
   const nativeId = useRef("");
   const [background, setBackground] = useState<boolean | null>(null);
@@ -92,6 +96,7 @@ export default function Navigation({
   const marker = useRef<ml.Marker | null>(null);
   useLayoutEffect(() => {
     spoken.current.clear();
+    remember("");
     setCaption("");
     if (active) return silence;
   }, [active, path]);
@@ -117,6 +122,7 @@ export default function Navigation({
     }
     if (text) {
       setCaption(text);
+      remember(text);
       if (voice) speak(text);
     }
   }, [active, fix, path, events, voice]);
@@ -211,13 +217,17 @@ export default function Navigation({
         } else if (data.position && data.accuracy !== undefined) {
           update(data.position, data.accuracy, data.remaining);
           setNotice("");
-          if (data.message) setCaption(data.message);
+          if (data.message) {
+            setCaption(data.message);
+            remember(data.message);
+          }
         }
       };
       window.addEventListener("rota-position", receive);
       bridge.postMessage(
         JSON.stringify({
           type: "start",
+          eco,
           id: session,
           path: latest.current.path,
           destination: latest.current.destination,
@@ -255,7 +265,11 @@ export default function Navigation({
             stop();
           } else unavailable("Sinal indisponível. Tentando novamente…");
         },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+        {
+          enableHighAccuracy: !eco,
+          timeout: 15000,
+          maximumAge: eco ? 4000 : 0,
+        },
       );
     } catch {
       unavailable("Não foi possível acessar a localização.");
@@ -382,7 +396,9 @@ export default function Navigation({
                     : track(path, fix.position, destination),
                 )}
               </strong>
-              <small>Precisão estimada · {Math.ceil(fix.accuracy)} m</small>
+              <small>
+                GPS · {quality(fix.accuracy)} · {Math.ceil(fix.accuracy)} m
+              </small>
               {background && (
                 <small>GPS ativo mesmo com a tela bloqueada</small>
               )}
@@ -406,6 +422,24 @@ export default function Navigation({
             >
               {voice ? "Silenciar" : "Ativar voz"}
             </button>
+            {last && (
+              <button
+                disabled={!voice}
+                onClick={() => {
+                  setCaption(last);
+                  if (nativeId.current)
+                    mobileBridge()?.postMessage(
+                      JSON.stringify({ type: "repeat", id: nativeId.current }),
+                    );
+                  else {
+                    silence();
+                    speak(last);
+                  }
+                }}
+              >
+                Repetir orientação
+              </button>
+            )}
             {!follow && (
               <button onClick={() => setFollow(true)}>Recentrar</button>
             )}

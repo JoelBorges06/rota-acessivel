@@ -13,6 +13,8 @@ const colors = {
 import type { Point, Obstacle, Route } from "../../src/routing";
 import { brazil, type Area } from "./location";
 type Props = {
+  eco: boolean;
+  highlight?: Point;
   region: Area;
   points: (Point | null)[];
   items: Obstacle[];
@@ -27,6 +29,8 @@ type Props = {
 const ll = ([y, x]: Point): Point => [x, y];
 
 export default function MapView({
+  eco,
+  highlight,
   region,
   points,
   items,
@@ -41,6 +45,20 @@ export default function MapView({
   const following = useRef(false);
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<ml.Map>();
+  useEffect(() => {
+    if (!map || !highlight) return;
+    const marker = new ml.Marker({ color: "#bc2860" })
+      .setLngLat(ll(highlight))
+      .addTo(map);
+    map.easeTo({
+      center: ll(highlight),
+      zoom: Math.max(16, map.getZoom()),
+      duration: 180,
+    });
+    return () => {
+      marker.remove();
+    };
+  }, [map, highlight]);
   const [error, setError] = useState(false);
   const pick = useRef(onPick);
   pick.current = onPick;
@@ -289,6 +307,7 @@ export default function MapView({
       />
       {map && route && !error && (
         <Navigation
+          eco={eco}
           destination={points[1] ?? route.path[route.path.length - 1]}
           checking={checking}
           key={session}

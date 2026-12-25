@@ -9,6 +9,7 @@ import { track, offRoute, type Point } from "../src/routing";
 
 const TASK = "rota-active-trip-v1";
 type Plan = {
+  eco?: boolean;
   id: string;
   voice: boolean;
   path: Point[];
@@ -16,6 +17,7 @@ type Plan = {
   events: ReturnType<typeof guidancePlan>;
 };
 type Session = Plan & {
+  last?: string;
   remaining?: number;
   checkpoint?: number;
   heard: string[];
@@ -86,7 +88,10 @@ function position(fix: Location.LocationObject, silent = false) {
   if (outside && !session.outside)
     message = "Você está fora da rota. Confira o trajeto no mapa.";
   if (message === null && !session.outside) void Speech.stop();
-  if (message) speak(message);
+  if (message) {
+    session.last = message;
+    speak(message);
+  }
   if (
     message ||
     outside !== session.outside ||
@@ -194,9 +199,11 @@ async function start(plan: Plan) {
   if (requested !== plan.id) return;
   await audio();
   const options = {
-    accuracy: Location.Accuracy.BestForNavigation,
-    distanceInterval: 3,
-    timeInterval: 2000,
+    accuracy: plan.eco
+      ? Location.Accuracy.High
+      : Location.Accuracy.BestForNavigation,
+    distanceInterval: plan.eco ? 6 : 3,
+    timeInterval: plan.eco ? 4000 : 2000,
   };
   if (allow) {
     try {
@@ -270,6 +277,15 @@ export function command(raw: string) {
     return;
   }
   if (!msg?.id || typeof msg.id !== "string") return;
+  if (
+    msg.type === "repeat" &&
+    session?.id === msg.id &&
+    session.last &&
+    enabled
+  ) {
+    speak(session.last);
+    return;
+  }
   if (msg.type === "stop" && msg.id === requested) {
     endTrip();
     return;
@@ -283,6 +299,7 @@ export function command(raw: string) {
   const data: Plan = {
     id: msg.id,
     path: msg.path,
+    eco: msg.eco === true,
     destination: msg.destination,
     events: msg.events,
     voice: msg.voice === true,
@@ -301,6 +318,7 @@ export function command(raw: string) {
       if (changed) {
         session.remaining = undefined;
         session.checkpoint = undefined;
+        session.last = undefined;
         session.heard = [];
         session.outside = false;
       }

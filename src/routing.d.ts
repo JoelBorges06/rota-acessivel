@@ -30,7 +30,18 @@ export function slopeSegments(route: Route): ({ path: Point[] } & (
       grade: number;
     }
 ))[];
-export type Obstacle = { type: string; p: Point; id?: string };
+export type Obstacle = {
+  type: string;
+  p: Point;
+  id?: string;
+  photo?: string;
+  hasPhoto?: boolean;
+  mine?: boolean;
+  shared?: boolean;
+  vote?: boolean;
+  confirmations?: number;
+  disputes?: number;
+};
 export type Terrain = {
   up: number;
   down: number;
