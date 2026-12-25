@@ -1,4 +1,4 @@
--- Dedicated production schema. Run as the project owner, never from the browser.
+-- Supabase only. Keep outside the top-level Docker initialization scripts.
 begin;
 create schema if not exists rota_private;
 revoke all on schema rota_private from public, anon, authenticated;

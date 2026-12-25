@@ -10,7 +10,7 @@ async function test() {
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,deleted_at timestamptz);
  create function auth.uid() returns uuid language sql as $$ select current_setting('request.jwt.claim.sub')::uuid $$;
  insert into auth.users values(gen_random_uuid(),'admin@example.test',now(),null),(gen_random_uuid(),'other@example.test',now(),null),(gen_random_uuid(),'waiting@example.test',null,null);`);
-    const migration = readFileSync("db/supabase.sql", "utf8");
+    const migration = readFileSync("db/production/supabase.sql", "utf8");
     await db.exec(migration);
     await db.exec(migration);
     await db.exec(
