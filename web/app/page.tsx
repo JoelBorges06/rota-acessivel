@@ -192,7 +192,10 @@ const types = mobility.types;
 const profiles: Record<string, number[]> = mobility.profiles;
 const defaults = (name: string) => profiles[name].map((i) => types[i]);
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-  key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  key =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const hosted = process.env.NEXT_PUBLIC_ROTA_COMMUNITY === "1";
 const localAuth = process.env.NEXT_PUBLIC_LOCAL_AUTH_URL;
 const auth = localAuth
   ? new AuthClient({
@@ -200,8 +203,8 @@ const auth = localAuth
       storageKey: "rota-auth-local",
       detectSessionInUrl: false,
     })
-  : url && key
-    ? createClient(url, key).auth
+  : url && key && (hosted || process.env.NEXT_PUBLIC_API)
+    ? createClient(url, key, { auth: { detectSessionInUrl: !hosted } }).auth
     : null;
 const api = process.env.NEXT_PUBLIC_API || "http://localhost:3001";
 const localKey = "rota-v1";
@@ -462,6 +465,25 @@ export default function Page() {
     if (hasRoutes) newSession((s) => s + 1);
   }
   async function request(resource: string, method = "GET", body?: unknown) {
+    if (hosted && !localAuth) {
+      if (!url || !key || !token || !account || active.current !== account)
+        throw Error();
+      const response = await fetch(url + "/rest/v1/rpc/rota_community", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          apikey: key,
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ resource, verb: method, payload: body ?? {} }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok || active.current !== account) throw Error();
+      const data = await response.json();
+      if (active.current !== account) throw Error();
+      return data;
+    }
     const res = await fetch(api + "/" + resource, {
       method,
       headers: {
@@ -476,6 +498,13 @@ export default function Page() {
   useEffect(() => {
     const sub = auth?.onAuthStateChange((_, s) => {
       const id = s?.user.id || "";
+      if (active.current !== id) {
+        setReports([]);
+        setPublish(false);
+        setPhoto(undefined);
+        setNotice("");
+        setEmail("");
+      }
       active.current = id;
       setAccount(id);
       setToken(s?.access_token || "");
@@ -492,7 +521,7 @@ export default function Page() {
     setSaving(false);
     setLoadFailed(false);
     setLoading(!!account);
-    if (!auth) {
+    if (!account) {
       try {
         const saved = JSON.parse(
           localStorage.getItem("rota-profile-v1") || "null",
@@ -544,7 +573,7 @@ export default function Page() {
     if (invalid) return;
     setSaving(true);
     try {
-      if (!auth)
+      if (!account)
         localStorage.setItem(
           "rota-profile-v1",
           JSON.stringify({ profile, avoid, maxGrade }),
@@ -1191,7 +1220,7 @@ export default function Page() {
           </p>
         )}
         <fieldset disabled={loading || saving || invalid}>
-          {(account || !auth) && !demo && !loadFailed && (
+          {!demo && !loadFailed && (
             <button
               type="button"
               className="w-full mt-2 text-teal-900"
@@ -1201,7 +1230,7 @@ export default function Page() {
                 ? "Carregando perfil…"
                 : saving
                   ? "Salvando…"
-                  : auth
+                  : account
                     ? "Salvar preferências na conta"
                     : "Salvar preferências neste dispositivo"}
             </button>
@@ -1220,7 +1249,7 @@ export default function Page() {
           ) : account ? (
             feedback
           ) : auth ? (
-            "Entre em Conta para salvar suas preferências."
+            "Sem login, os dados ficam neste dispositivo. Entre em Conta para compartilhar novos relatos."
           ) : (
             feedback || "Preferências e relatos ficam apenas neste dispositivo."
           )}
@@ -1334,7 +1363,14 @@ export default function Page() {
         />
         {auth && !demo && (
           <details>
-            <summary>Conta</summary>
+            <summary>Conta{account ? " · Conectada" : ""}</summary>
+            {hosted && (
+              <small>
+                Somente os relatos marcados para compartilhamento serão visíveis
+                para outras contas. Seus registros locais continuam no
+                dispositivo.
+              </small>
+            )}
             {token ? (
               <button
                 onClick={async () => {
@@ -1354,13 +1390,22 @@ export default function Page() {
                   setPending(true);
                   setNotice("");
                   try {
-                    if (localAuth) {
+                    if (localAuth || hosted) {
                       const password = String(
                         new FormData(form).get("password"),
                       );
                       const credentials = { email: email.trim(), password };
                       const { data, error } = register
-                        ? await auth.signUp(credentials)
+                        ? await auth.signUp({
+                            ...credentials,
+                            ...(hosted
+                              ? {
+                                  options: {
+                                    emailRedirectTo: location.origin + "/",
+                                  },
+                                }
+                              : {}),
+                          })
                         : await auth.signInWithPassword(credentials);
                       if (error) {
                         setNotice(
@@ -1368,7 +1413,11 @@ export default function Page() {
                             ? register
                               ? "Confira os dados ou entre com uma conta existente."
                               : "Confira o e-mail e a senha."
-                            : "Serviço indisponível. Verifique o Supabase local.",
+                            : error.status === 429
+                              ? "Muitas tentativas. Aguarde antes de tentar novamente."
+                              : error.code === "email_not_confirmed"
+                                ? "Confirme seu e-mail antes de entrar."
+                                : "Serviço indisponível. Tente novamente.",
                         );
                       } else {
                         form.reset();
@@ -1376,7 +1425,7 @@ export default function Page() {
                         setNotice(
                           data.session
                             ? "Você entrou na conta."
-                            : "Confira seu e-mail.",
+                            : "Confirme seu e-mail e volte aqui para entrar com a senha.",
                         );
                       }
                       return;
@@ -1405,7 +1454,7 @@ export default function Page() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
-                {localAuth && (
+                {(localAuth || hosted) && (
                   <>
                     <label htmlFor="password">
                       Senha (mínimo de 10 caracteres)
@@ -1425,13 +1474,13 @@ export default function Page() {
                 <button disabled={pending}>
                   {pending
                     ? "Aguarde…"
-                    : localAuth
+                    : localAuth || hosted
                       ? register
                         ? "Cadastrar"
                         : "Entrar"
                       : "Receber link de acesso"}
                 </button>
-                {localAuth && (
+                {(localAuth || hosted) && (
                   <button
                     type="button"
                     disabled={pending}
@@ -1440,7 +1489,11 @@ export default function Page() {
                       setNotice("");
                     }}
                   >
-                    {register ? "Já tenho conta" : "Criar conta local"}
+                    {register
+                      ? "Já tenho conta"
+                      : hosted
+                        ? "Criar conta"
+                        : "Criar conta local"}
                   </button>
                 )}
               </form>

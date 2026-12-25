@@ -158,8 +158,8 @@ export function Reports({
         <details className="tools">
           <summary>Painel administrativo</summary>
           <p>
-            {stats.users} contas com perfil ou relato · {stats.reports}{" "}
-            registros · {stats.shared} compartilhados
+            {stats.users} contas · {stats.reports} registros · {stats.shared}{" "}
+            compartilhados
           </p>
           <strong>Regiões com mais relatos</strong>
           <small>
