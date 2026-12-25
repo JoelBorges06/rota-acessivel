@@ -12,4 +12,5 @@ export function guidanceUpdate(
   position: Point,
   accuracy: number,
   spoken: Set<string>,
+  fix?: ReturnType<typeof import("./routing").track>,
 ): string | null;

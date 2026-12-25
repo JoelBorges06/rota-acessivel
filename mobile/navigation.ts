@@ -5,16 +5,23 @@ import { setAudioModeAsync } from "expo-audio";
 import { File, Paths } from "expo-file-system";
 import { Alert, AppState } from "react-native";
 import { guidanceUpdate, type guidancePlan } from "../src/guidance";
-import { offRoute, type Point } from "../src/routing";
+import { track, offRoute, type Point } from "../src/routing";
 
 const TASK = "rota-active-trip-v1";
 type Plan = {
   id: string;
   voice: boolean;
   path: Point[];
+  destination?: Point;
   events: ReturnType<typeof guidancePlan>;
 };
-type Session = Plan & { heard: string[]; updated: number; outside: boolean };
+type Session = Plan & {
+  remaining?: number;
+  checkpoint?: number;
+  heard: string[];
+  updated: number;
+  outside: boolean;
+};
 type Send = (data: Record<string, unknown>) => void;
 let send: Send = () => {};
 let session: Session | undefined;
@@ -25,7 +32,10 @@ let enabled = false;
 let serial = Promise.resolve();
 const file = () => new File(Paths.cache, "active-route.json");
 function save() {
-  if (session && background) file().write(JSON.stringify(session));
+  if (session && background) {
+    session.checkpoint = session.remaining;
+    file().write(JSON.stringify(session));
+  }
 }
 function notify(status: string, message?: string) {
   if (session) send({ id: session.id, status, message });
@@ -42,7 +52,7 @@ function speak(message: string) {
     notify("audio");
   }
 }
-function position(fix: Location.LocationObject) {
+function position(fix: Location.LocationObject, silent = false) {
   if (
     !session ||
     !enabled ||
@@ -54,6 +64,15 @@ function position(fix: Location.LocationObject) {
   const { latitude, longitude } = fix.coords;
   const accuracy = fix.coords.accuracy ?? 9999;
   const point: Point = [latitude, longitude];
+  const progress = track(
+    session.path,
+    point,
+    session.destination,
+    session.remaining,
+  );
+  if (accuracy <= 30 && progress.nearest <= 25)
+    session.remaining = progress.remaining;
+  if (silent) return;
   const heard = new Set(session.heard);
   let message = guidanceUpdate(
     session.path,
@@ -61,19 +80,34 @@ function position(fix: Location.LocationObject) {
     point,
     accuracy,
     heard,
+    progress,
   );
   const outside = offRoute(session.path, point, accuracy);
   if (outside && !session.outside)
     message = "Você está fora da rota. Confira o trajeto no mapa.";
   if (message === null && !session.outside) void Speech.stop();
   if (message) speak(message);
-  if (message || outside !== session.outside) {
+  if (
+    message ||
+    outside !== session.outside ||
+    (background &&
+      session.remaining !== undefined &&
+      (session.checkpoint === undefined ||
+        Math.abs(session.remaining - session.checkpoint) >= 40))
+  ) {
     session.outside = outside;
     session.heard = [...heard];
     save();
   }
   if (AppState.currentState === "active")
-    send({ id: session.id, status: "fix", position: point, accuracy, message });
+    send({
+      id: session.id,
+      status: "fix",
+      position: point,
+      accuracy,
+      message,
+      remaining: session.remaining,
+    });
 }
 async function unregister() {
   if (await Location.hasStartedLocationUpdatesAsync(TASK))
@@ -107,8 +141,9 @@ Tasks.defineTask<{ locations: Location.LocationObject[] }>(
       notify("waiting", "Sinal de GPS indisponível.");
       return;
     }
-    const fix = data?.locations?.[data.locations.length - 1];
-    if (fix) position(fix);
+    data?.locations?.forEach((fix, i) =>
+      position(fix, i < data.locations.length - 1),
+    );
   },
 );
 async function audio() {
@@ -248,6 +283,7 @@ export function command(raw: string) {
   const data: Plan = {
     id: msg.id,
     path: msg.path,
+    destination: msg.destination,
     events: msg.events,
     voice: msg.voice === true,
   };
@@ -258,9 +294,13 @@ export function command(raw: string) {
     queue(async () => {
       if (!session || session.id !== data.id) return;
       const changed =
-        JSON.stringify(data.path) !== JSON.stringify(session.path);
+        JSON.stringify(data.path) !== JSON.stringify(session.path) ||
+        JSON.stringify(data.destination) !==
+          JSON.stringify(session.destination);
       if (changed || !data.voice) await Speech.stop();
       if (changed) {
+        session.remaining = undefined;
+        session.checkpoint = undefined;
         session.heard = [];
         session.outside = false;
       }

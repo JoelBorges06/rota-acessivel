@@ -181,11 +181,12 @@ function device(allowed = true) {
   const api = {};
   new Function("require", "exports", code)((name) => mocks[name], api);
   api.connect((m) => messages.push(m));
-  const command = async (type, voice = true) => {
+  const command = async (type, voice = true, destination) => {
     api.command(
       JSON.stringify({
         type,
         id: "trip",
+        destination,
         path: [
           [0, 0],
           [0, 0.01],
@@ -218,6 +219,14 @@ function device(allowed = true) {
       }),
   };
 }
+test("Android respeita o destino original mesmo em segundo plano", async () => {
+  const d = device();
+  await d.command("start", true, [0, 0.011]);
+  d.change("background");
+  await d.fix(0.01);
+  assert.match(d.spoken.at(-1), /Fim da rota mapeada/);
+  await d.command("stop");
+});
 test("Tela bloqueada: fala sem WebView, respeita silêncio e recupera a posição ao voltar", async () => {
   const d = device();
   await d.command("start");

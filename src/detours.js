@@ -11,7 +11,7 @@ function sameEnds(path, original) {
 
 // Try both sides of the worst stretch, then wider parallel streets.
 function waypoints(route, obstacle) {
-  const profile = samples(route.path);
+  const profile = samples(route.path, 0);
   if (!profile) return [];
   const { points } = profile;
   const last = points.length - 1;
@@ -52,8 +52,8 @@ function needsDetour(best, limit, preferences) {
   const terrain = best.route.terrain;
   return (
     best.priority.length > 0 ||
-    (preferences.includes("Ladeira") && terrain?.peak >= 3) ||
-    (preferences.includes("Subida íngreme") && terrain?.climb > 8)
+    (preferences.includes("Ladeira") && (!terrain || terrain.peak >= 3)) ||
+    (preferences.includes("Subida íngreme") && (!terrain || terrain.climb > 8))
   );
 }
 async function detours(routes, limit, records, preferences, signal, check) {
@@ -74,6 +74,7 @@ async function detours(routes, limit, records, preferences, signal, check) {
   const budget = AbortSignal.timeout(22000);
   const combined = AbortSignal.any([signal, budget]);
   const candidates = waypoints(base, best?.priority[0]);
+  if (!candidates.length) partial = true;
   for (const [index, point] of candidates.entries()) {
     signal.throwIfAborted();
     try {

@@ -56,7 +56,8 @@
     };
   }
 
-  function locate(path, point) {
+  function locate(path, point, previous) {
+    const candidates = Number.isFinite(previous) ? [] : null;
     let nearest = Infinity,
       remaining = 0,
       total = 0;
@@ -66,21 +67,54 @@
         path[i - 1],
         path[i],
       );
+      candidates?.push({ distance, left: total + (1 - fraction) * length });
       if (distance <= nearest) {
         nearest = distance;
         remaining = total + (1 - fraction) * length;
       }
       total += length;
     }
+    // At crossings, use the last reliable fix to distinguish repeated stretches.
+    if (candidates) {
+      let cost = Infinity;
+      for (const { distance, left } of candidates) {
+        if (distance > nearest + 3) continue;
+        const score = Math.abs(previous - left) + distance * 2;
+        if (score < cost) {
+          remaining = left;
+          cost = score;
+        }
+      }
+    }
     return { nearest, remaining, total, at: total - remaining };
   }
 
-  function navigationProgress(path, point, accuracy) {
-    const { nearest, remaining } = locate(path, point);
+  function track(path, point, destination = path.at(-1), previous) {
+    return {
+      ...locate(
+        path,
+        point,
+        previous ??
+          (distanceToSegment(point, path[0], path[0]) <= 12
+            ? Number.MAX_SAFE_INTEGER
+            : undefined),
+      ),
+      direct: distanceToSegment(point, destination, destination),
+    };
+  }
+
+  function navigationProgress(path, point, accuracy, fix = track(path, point)) {
+    const { nearest, remaining, direct } = fix;
     if (accuracy > 50) return "Localização imprecisa";
     if (nearest > Math.max(30, accuracy)) return "Fora da rota";
-    if (remaining <= 20 && accuracy <= 20 && nearest <= 20)
-      return "Perto do destino";
+    if (remaining <= 20 && (accuracy > 20 || nearest > 20))
+      return "Fim da rota próximo. Confira sua localização.";
+    if (remaining <= 20)
+      return direct <= 20
+        ? "Perto do destino"
+        : "Fim da rota mapeada próximo · Destino a cerca de " +
+            Math.round(direct) +
+            " m em linha reta";
     return "Restam cerca de " + Math.round(remaining) + " m";
   }
 
@@ -124,15 +158,15 @@
     );
   }
 
-  function samples(path) {
+  function samples(path, minimum = 90) {
     if (path.length < 2) return null;
     const d = [0];
     for (let i = 1; i < path.length; i++) {
       d.push(d[i - 1] + distanceToSegment(path[i], path[i - 1], path[i - 1]));
     }
     const length = d.at(-1);
-    if (length < 90 || length > 100000) return null;
-    const n = Math.ceil(length / 30),
+    if (length <= 0 || length < minimum || length > 100000) return null;
+    const n = Math.max(2, Math.ceil(length / 30)),
       step = length / n;
     const points = [];
     for (let i = 0, j = 1; i <= n; i++) {
@@ -237,14 +271,14 @@
           terrain.peak <= maxGrade,
       );
     }
-    const compare = routes.every((r) => r.terrain);
+    const compare =
+      preferences.includes("Ladeira") || preferences.includes("Subida íngreme");
     function slopeCost(route) {
       if (!compare) return 0;
+      if (!route.terrain) return Number.MAX_VALUE;
       const { up, down, peak, climb } = route.terrain;
-      if (preferences.includes("Ladeira"))
-        return Math.round(peak) * 10 + Math.round(up + down);
-      if (preferences.includes("Subida íngreme"))
-        return Math.max(0, Math.round(climb) - 8);
+      if (preferences.includes("Ladeira")) return peak * 10 + up + down;
+      if (preferences.includes("Subida íngreme")) return Math.max(0, climb - 8);
       return 0;
     }
     return routes
@@ -259,6 +293,7 @@
 
   const api = {
     locate,
+    track,
     offRoute,
     deviationMonitor,
     navigationProgress,

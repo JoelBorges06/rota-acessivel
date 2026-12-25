@@ -1,4 +1,4 @@
-const { locate, slopeSegments } = require("./routing");
+const { track, locate, slopeSegments } = require("./routing");
 
 function turnsFromSteps(steps) {
   const turns = [];
@@ -79,11 +79,27 @@ function guidancePlan(route, items) {
   return events.sort((a, b) => a.at - b.at);
 }
 
-function guidanceUpdate(path, events, position, accuracy, spoken) {
-  const { at, nearest, remaining } = locate(path, position);
+function guidanceUpdate(
+  path,
+  events,
+  position,
+  accuracy,
+  spoken,
+  fix = track(path, position),
+) {
+  const { at, nearest, remaining, direct } = fix;
   if (accuracy > 30 || nearest > 25) return null;
   if (spoken.has("arrival")) return "";
   if (remaining <= 12 && nearest <= 12 && accuracy <= 15) {
+    if (direct > 12) {
+      if (spoken.has("mapped-end")) return "";
+      spoken.add("mapped-end");
+      return (
+        "Fim da rota mapeada. Destino a cerca de " +
+        Math.round(direct) +
+        " metros em linha reta."
+      );
+    }
     spoken.add("arrival");
     return "Você chegou ao destino.";
   }

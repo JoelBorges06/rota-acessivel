@@ -968,7 +968,7 @@ export default function Page() {
             ) : maxGrade !== null ? null : !grid ? (
               "Calculando elevação…"
             ) : measured.some((r) => !r.terrain) ? (
-              "Cobertura incompleta ou trajeto fora do intervalo de 90 m a 100 km. A ordem considera apenas relatos e distância."
+              "Cobertura incompleta ou trajeto fora do intervalo de 90 m a 100 km. Com preferência por relevo, priorizamos rotas com dados de inclinação em caso de empate nas barreiras."
             ) : ranked.length === 1 ? (
               "Só há um trajeto disponível. Não foi possível comparar alternativas."
             ) : avoid.includes("Ladeira") ? (

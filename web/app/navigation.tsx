@@ -5,16 +5,23 @@ import type { Route, Obstacle } from "../../src/routing";
 import ml from "maplibre-gl";
 import { mobileBridge, type MobileUpdate } from "./mobile-navigation";
 import {
+  track,
   navigationProgress,
   deviationMonitor,
   offRoute,
   type Point,
 } from "../../src/routing";
 
-type Fix = { position: Point; accuracy: number };
+type Fix = {
+  progress: ReturnType<typeof track>;
+  path: Point[];
+  position: Point;
+  accuracy: number;
+};
 export default function Navigation({
   map,
   route,
+  destination,
   items,
   checking,
   reroute,
@@ -22,6 +29,7 @@ export default function Navigation({
 }: {
   map: ml.Map;
   route: Route;
+  destination: Point;
   items: Obstacle[];
   checking: boolean;
   reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
@@ -68,10 +76,10 @@ export default function Navigation({
   }
   const [active, setActive] = useState(false);
   const [routing, setRouting] = useState("");
-  const latest = useRef({ path, reroute });
+  const latest = useRef({ path, reroute, destination });
   useLayoutEffect(() => {
-    latest.current = { path, reroute };
-  }, [path, reroute]);
+    latest.current = { path, reroute, destination };
+  }, [path, reroute, destination]);
   useLayoutEffect(() => {
     following.current = active;
     return () => {
@@ -90,7 +98,7 @@ export default function Navigation({
   useEffect(() => {
     if (!active) return;
     if (mobileBridge()) return;
-    if (!fix) {
+    if (!fix || fix.path !== path) {
       setCaption("");
       return;
     }
@@ -100,6 +108,7 @@ export default function Navigation({
       fix.position,
       fix.accuracy,
       spoken.current,
+      fix.progress,
     );
     if (text === null) {
       silence();
@@ -134,9 +143,24 @@ export default function Navigation({
       cancel();
       setActive(false);
     };
-    function update(position: Point, accuracy: number) {
+    let cursor: { path: Point[]; remaining: number } | undefined;
+    function update(
+      position: Point,
+      accuracy: number,
+      nativeRemaining?: number,
+    ) {
       rememberFix(position);
-      const { path, reroute } = latest.current;
+      const { path, reroute, destination } = latest.current;
+      const progress = track(
+        path,
+        position,
+        destination,
+        nativeRemaining ??
+          (cursor?.path === path ? cursor.remaining : undefined),
+      );
+      if (accuracy <= 30 && progress.nearest <= 25)
+        cursor = { path, remaining: progress.remaining };
+      setFix({ position, accuracy, progress, path });
       if (!reroute || !offRoute(path, position, accuracy)) {
         cancel();
         return;
@@ -185,8 +209,7 @@ export default function Navigation({
         } else if (data.status === "audio") {
           setAudioError(true);
         } else if (data.position && data.accuracy !== undefined) {
-          update(data.position, data.accuracy);
-          setFix({ position: data.position, accuracy: data.accuracy });
+          update(data.position, data.accuracy, data.remaining);
           setNotice("");
           if (data.message) setCaption(data.message);
         }
@@ -197,6 +220,7 @@ export default function Navigation({
           type: "start",
           id: session,
           path: latest.current.path,
+          destination: latest.current.destination,
           events,
           voice,
         }),
@@ -216,10 +240,7 @@ export default function Navigation({
         ({ coords }) => {
           if (!live) return;
           update([coords.latitude, coords.longitude], coords.accuracy);
-          setFix({
-            position: [coords.latitude, coords.longitude],
-            accuracy: coords.accuracy,
-          });
+
           setNotice("");
           window.clearTimeout(stale);
           stale = window.setTimeout(
@@ -256,11 +277,12 @@ export default function Navigation({
           type: "update",
           id: nativeId.current,
           path,
+          destination,
           events,
           voice,
         }),
       );
-  }, [active, path, events, voice]);
+  }, [active, path, destination, events, voice]);
 
   useEffect(() => {
     if (!active) return;
@@ -351,7 +373,14 @@ export default function Navigation({
           {fix && (
             <div>
               <strong>
-                {navigationProgress(path, fix.position, fix.accuracy)}
+                {navigationProgress(
+                  path,
+                  fix.position,
+                  fix.accuracy,
+                  fix.path === path
+                    ? fix.progress
+                    : track(path, fix.position, destination),
+                )}
               </strong>
               <small>Precisão estimada · {Math.ceil(fix.accuracy)} m</small>
               {background && (

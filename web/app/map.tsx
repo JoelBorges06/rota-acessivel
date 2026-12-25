@@ -289,6 +289,7 @@ export default function MapView({
       />
       {map && route && !error && (
         <Navigation
+          destination={points[1] ?? route.path[route.path.length - 1]}
           checking={checking}
           key={session}
           map={map}

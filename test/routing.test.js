@@ -1,6 +1,79 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { detours } = require("../src/detours");
+const { track, navigationProgress, samples } = require("../src/routing");
+const a0 = [-13, -38.5],
+  b0 = [-13.002, -38.5];
+test("Fim da via a 100 m do destino não anuncia chegada", () => {
+  const path = [a0, b0],
+    fix = track(path, b0, [-13.0029, -38.5]),
+    spoken = new Set();
+  assert.match(navigationProgress(path, b0, 5, fix), /100 m em linha reta/);
+  assert.match(guidanceUpdate(path, [], b0, 5, spoken, fix), /100 metros/);
+  assert.equal(guidanceUpdate(path, [], b0, 5, spoken, fix), "");
+  assert.ok(!spoken.has("arrival"));
+});
+test("Circuito distingue saída e chegada mesmo com ruído no GPS", () => {
+  const path = [a0, b0, [-13.002, -38.501], [-13, -38.501], a0];
+  assert.ok(track(path, [-13, -38.50001], a0).remaining > 600);
+  let prev;
+  const spoken = new Set();
+  for (const [i, p] of path.entries()) {
+    const point = i === 4 ? [-13.00001, -38.5] : p;
+    const fix = track(path, point, a0, prev);
+    prev = fix.remaining;
+    assert.equal(
+      navigationProgress(path, point, 4, fix) === "Perto do destino",
+      i === 4,
+    );
+    assert.equal(spoken.has("arrival"), false);
+    assert.equal(
+      guidanceUpdate(path, [], point, 4, spoken, fix),
+      i === 4 ? "Você chegou ao destino." : "",
+    );
+  }
+});
+function gradeRoute(m, peak) {
+  return {
+    m,
+    path: [a0, b0],
+    terrain: peak == null ? null : { peak, climb: peak, up: 10, down: 0 },
+  };
+}
+test("Subida de 8,4% supera o limiar sem arredondar", () => {
+  assert.equal(
+    rank([gradeRoute(222, 8.4), gradeRoute(310, 2)], [], ["Subida íngreme"])[0]
+      .route.m,
+    310,
+  );
+});
+test("Uma alternativa sem cobertura preserva a comparação das demais", () => {
+  const routes = [
+    gradeRoute(222, 12),
+    gradeRoute(310, 2),
+    gradeRoute(200, null),
+  ];
+  assert.deepEqual(
+    rank(routes, [], ["Ladeira"]).map((r) => r.route.m),
+    [310, 222, 200],
+  );
+  assert.equal(rank(routes, [], [])[0].route.m, 200);
+});
+test("Trajeto de 60 m busca desvios sem inventar inclinação", async () => {
+  const end = [-13.00054, -38.5],
+    path = [a0, end];
+  assert.equal(samples(path), null);
+  const result = await detours(
+    [{ path, m: 60, terrain: null }],
+    5,
+    [],
+    [],
+    new AbortController().signal,
+    async (via) => [{ ...gradeRoute(180, 4), path: [a0, via, end] }],
+  );
+  assert.equal(result.extra.length, 2);
+  assert.equal(result.partial, false);
+});
 const hillRoute = {
   path: [
     [-23.56, -46.66],

@@ -3,6 +3,12 @@ export function locate(
   path: Point[],
   point: Point,
 ): { nearest: number; remaining: number; total: number; at: number };
+export function track(
+  path: Point[],
+  point: Point,
+  destination?: Point,
+  previous?: number,
+): ReturnType<typeof locate> & { direct: number };
 export function offRoute(
   path: Point[],
   point: Point,
@@ -13,6 +19,7 @@ export function navigationProgress(
   path: Point[],
   point: Point,
   accuracy: number,
+  fix?: ReturnType<typeof track>,
 ): string;
 export function slopeSegments(route: Route): ({ path: Point[] } & (
   | { band: "unknown" }
