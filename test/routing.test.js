@@ -4,6 +4,25 @@ const { detours } = require("../src/detours");
 const { track, navigationProgress, samples } = require("../src/routing");
 const a0 = [-13, -38.5],
   b0 = [-13.002, -38.5];
+test("Câmera segue o GPS, estabiliza ao parar e usa a rota sem rumo disponível", () => {
+  const { navigationBearing } = require("../src/routing");
+  const path = [a0, b0],
+    fix = track(path, a0);
+  const angle = (heading, speed, previous, accuracy = 5) =>
+    navigationBearing(path, fix, accuracy, { heading, speed }, previous);
+  assert.equal(angle(90, 1), 90);
+  assert.equal(angle(0, 1), 0);
+  assert.equal(angle(2, 1, 359), 359);
+  assert.equal(angle(94, 0, 270), 270);
+  assert.equal(angle(90, 1, 270), 90);
+  assert.equal(angle(-1, 1), 180);
+  assert.equal(angle(null, null), 180);
+  assert.equal(angle(12, 1, 30, 80), null);
+  assert.equal(
+    navigationBearing(path, track(path, b0), 5, { heading: 12 }),
+    null,
+  );
+});
 test("Indicador acompanha a curva e omite o sentido sem referência confiável", () => {
   const { routeBearing } = require("../src/routing");
   const east = [-13.002, -38.498];

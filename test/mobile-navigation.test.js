@@ -244,7 +244,13 @@ function device(allowed = true) {
           locations: [
             {
               timestamp: Date.now(),
-              coords: { latitude: 0, longitude, accuracy: 5 },
+              coords: {
+                latitude: 0,
+                longitude,
+                accuracy: 5,
+                heading: 90,
+                speed: 1.2,
+              },
             },
           ],
         },
@@ -285,6 +291,8 @@ test("Tela bloqueada: fala sem WebView, respeita silêncio e recupera a posiçã
   assert.equal(d.spoken.length, 2);
   d.change("active");
   assert.deepEqual(d.messages.at(-1).position, [0, 0.00088]);
+  assert.equal(d.messages.at(-1).heading, 90);
+  assert.equal(d.messages.at(-1).speed, 1.2);
   await d.command("stop");
   assert.deepEqual(d.status(), [false, false, false]);
 });

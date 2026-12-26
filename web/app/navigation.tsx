@@ -7,7 +7,7 @@ import ml from "maplibre-gl";
 import { mobileBridge, type MobileUpdate } from "./mobile-navigation";
 import {
   track,
-  routeBearing,
+  navigationBearing,
   navigationProgress,
   deviationMonitor,
   offRoute,
@@ -15,6 +15,7 @@ import {
 } from "../../src/routing";
 
 type Fix = {
+  bearing: number | null;
   progress: ReturnType<typeof track>;
   path: Point[];
   position: Point;
@@ -138,6 +139,10 @@ export default function Navigation({
     let id: number | undefined;
     let stale: number | undefined;
     const pause = () => setFollow(false);
+    const manualRotation = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) pause();
+    };
+    map.on("rotatestart", manualRotation);
     const check = deviationMonitor();
     let pending: AbortController | undefined;
     function cancel() {
@@ -148,12 +153,16 @@ export default function Navigation({
     }
     const stop = () => {
       cancel();
+      map.resetNorth({ duration: 350 });
       setActive(false);
     };
+    let bearing: number | null = null;
+    let bearingPath = latest.current.path;
     let cursor: { path: Point[]; remaining: number } | undefined;
     function update(
       position: Point,
       accuracy: number,
+      motion: Pick<MobileUpdate, "heading" | "speed">,
       nativeRemaining?: number,
     ) {
       rememberFix(position);
@@ -167,7 +176,15 @@ export default function Navigation({
       );
       if (accuracy <= 30 && progress.nearest <= 25)
         cursor = { path, remaining: progress.remaining };
-      setFix({ position, accuracy, progress, path });
+      bearing = navigationBearing(
+        path,
+        progress,
+        accuracy,
+        motion,
+        path === bearingPath ? bearing : null,
+      );
+      bearingPath = path;
+      setFix({ position, accuracy, progress, path, bearing });
       if (!reroute || !offRoute(path, position, accuracy)) {
         cancel();
         return;
@@ -194,6 +211,7 @@ export default function Navigation({
       if (!live) return;
       silence();
       cancel();
+      bearing = null;
       setFix(null);
       setNotice(message);
     }
@@ -216,7 +234,7 @@ export default function Navigation({
         } else if (data.status === "audio") {
           setAudioError(true);
         } else if (data.position && data.accuracy !== undefined) {
-          update(data.position, data.accuracy, data.remaining);
+          update(data.position, data.accuracy, data, data.remaining);
           setNotice("");
           if (data.message) {
             setCaption(data.message);
@@ -241,6 +259,7 @@ export default function Navigation({
         pending?.abort();
         window.removeEventListener("rota-position", receive);
         map.off("dragstart", pause);
+        map.off("rotatestart", manualRotation);
         window.removeEventListener("pagehide", stop);
         bridge.postMessage(JSON.stringify({ type: "stop", id: session }));
         nativeId.current = "";
@@ -250,7 +269,7 @@ export default function Navigation({
       id = navigator.geolocation.watchPosition(
         ({ coords }) => {
           if (!live) return;
-          update([coords.latitude, coords.longitude], coords.accuracy);
+          update([coords.latitude, coords.longitude], coords.accuracy, coords);
 
           setNotice("");
           window.clearTimeout(stale);
@@ -282,6 +301,7 @@ export default function Navigation({
       window.clearTimeout(stale);
       if (id !== undefined) navigator.geolocation.clearWatch(id);
       map.off("dragstart", pause);
+      map.off("rotatestart", manualRotation);
       window.removeEventListener("pagehide", stop);
     };
   }, [active, map]);
@@ -305,7 +325,11 @@ export default function Navigation({
     dot.className = "live-position";
     dot.setAttribute("role", "img");
     dot.setAttribute("aria-label", "Sua posição atual");
-    marker.current = new ml.Marker({ element: dot, rotationAlignment: "map" });
+    marker.current = new ml.Marker({
+      element: dot,
+      rotationAlignment: "viewport",
+      pitchAlignment: "viewport",
+    });
     return () => {
       marker.current?.remove();
       marker.current = null;
@@ -318,8 +342,7 @@ export default function Navigation({
     }
     const [lat, lon] = fix.position;
     const pin = marker.current!;
-    const bearing =
-      fix.path === path ? routeBearing(path, fix.progress, fix.accuracy) : null;
+    const bearing = fix.path === path ? fix.bearing : null;
     const element = pin.getElement();
     element.classList.toggle("directional", bearing !== null);
     element.classList.toggle("eco", eco);
@@ -327,14 +350,16 @@ export default function Navigation({
       "aria-label",
       bearing === null
         ? "Sua posição atual"
-        : "Sua posição atual e sentido da rota",
+        : "Sua posição atual e direção de navegação",
     );
-    pin.setRotation(bearing ?? 0);
+    pin.setRotationAlignment(follow ? "viewport" : "map");
+    pin.setRotation(follow ? 0 : (bearing ?? 0));
     pin.setLngLat([lon, lat]);
     if (!pin.getElement().isConnected) pin.addTo(map);
     if (follow)
       map.easeTo({
         center: [lon, lat],
+        bearing: bearing ?? map.getBearing(),
         zoom: Math.max(16, map.getZoom()),
         duration: 350,
       });
@@ -363,6 +388,7 @@ export default function Navigation({
     const bounds = new ml.LngLatBounds();
     path.forEach(([lat, lon]) => bounds.extend([lon, lat]));
     map.fitBounds(bounds, {
+      bearing: 0,
       padding: { top: 76, left: 36, right: 52, bottom: 94 },
       maxZoom: 17,
       duration: 350,

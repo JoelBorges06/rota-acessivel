@@ -110,6 +110,8 @@ function position(fix: Location.LocationObject, silent = false) {
       status: "fix",
       position: point,
       accuracy,
+      heading: fix.coords.heading,
+      speed: fix.coords.speed,
       message,
       remaining: session.remaining,
     });

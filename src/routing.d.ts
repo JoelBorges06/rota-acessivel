@@ -9,6 +9,13 @@ export function track(
   destination?: Point,
   previous?: number,
 ): ReturnType<typeof locate> & { direct: number };
+export function navigationBearing(
+  path: Point[],
+  fix: ReturnType<typeof track>,
+  accuracy: number,
+  motion: { heading?: number | null; speed?: number | null },
+  previous?: number | null,
+): number | null;
 export function routeBearing(
   path: Point[],
   fix: ReturnType<typeof track>,

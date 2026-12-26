@@ -120,6 +120,25 @@
     return null;
   }
 
+  function navigationBearing(path, fix, accuracy, motion, previous) {
+    if (!(accuracy <= 30) || (fix.remaining <= 5 && fix.direct <= 20))
+      return null;
+    const { heading, speed } = motion;
+    if (speed != null && speed >= 0 && speed < 0.4 && previous != null)
+      return previous;
+    const course =
+      Number.isFinite(heading) &&
+      heading >= 0 &&
+      heading < 360 &&
+      (speed == null || speed >= 0.4)
+        ? heading
+        : routeBearing(path, fix, accuracy);
+    if (course == null || previous == null) return course;
+    // Ignore small GPS fluctuations, including when crossing north.
+    const delta = ((course - previous + 540) % 360) - 180;
+    return Math.abs(delta) < 7 ? previous : course;
+  }
+
   function navigationProgress(path, point, accuracy, fix = track(path, point)) {
     const { nearest, remaining, direct } = fix;
     if (accuracy > 50) return "Localização imprecisa";
@@ -312,6 +331,7 @@
     locate,
     track,
     routeBearing,
+    navigationBearing,
     offRoute,
     deviationMonitor,
     navigationProgress,

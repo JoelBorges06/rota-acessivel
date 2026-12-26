@@ -13,6 +13,8 @@ export type MobileUpdate = {
   status: "ready" | "foreground" | "fix" | "error" | "waiting" | "audio";
   position?: Point;
   accuracy?: number;
+  heading?: number | null;
+  speed?: number | null;
   remaining?: number;
   message?: string;
 };
