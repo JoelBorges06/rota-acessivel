@@ -13,6 +13,7 @@ const colors = {
 import type { Point, Obstacle, Route } from "../../src/routing";
 import { brazil, type Area } from "./location";
 type Props = {
+  speed: number;
   eco: boolean;
   highlight?: Point;
   region: Area;
@@ -29,6 +30,7 @@ type Props = {
 const ll = ([y, x]: Point): Point => [x, y];
 
 export default function MapView({
+  speed,
   eco,
   highlight,
   region,
@@ -238,6 +240,7 @@ export default function MapView({
     });
     const click = (e: ml.MapMouseEvent) => {
       popup.remove();
+      if (following.current && (adding || !route?.terrain)) return;
       if (adding || !route?.terrain) {
         pick.current([e.lngLat.lat, e.lngLat.lng]);
         return;
@@ -307,6 +310,7 @@ export default function MapView({
       />
       {map && route && !error && (
         <Navigation
+          speed={speed}
           eco={eco}
           destination={points[1] ?? route.path[route.path.length - 1]}
           checking={checking}

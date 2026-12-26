@@ -1,5 +1,6 @@
 import type { Point, Route, Obstacle } from "./routing";
 export type Step = {
+  name?: string;
   distance: number;
   maneuver: { type: string; modifier?: string; exit?: number };
 };

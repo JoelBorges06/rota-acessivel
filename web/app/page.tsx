@@ -1657,6 +1657,7 @@ export default function Page() {
         )}
       </aside>
       <MapView
+        speed={library.data.speed}
         eco={library.data.eco}
         highlight={
           highlight && highlight.route === current?.route

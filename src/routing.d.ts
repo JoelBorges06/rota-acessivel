@@ -74,7 +74,7 @@ export function terrain(
 export type Route = {
   detour?: boolean;
   localTerrain?: boolean;
-  turns?: { at: number; instruction: string }[];
+  turns?: { at: number; instruction: string; street?: string }[];
   path: Point[];
   m: number;
   min: number;

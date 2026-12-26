@@ -37,7 +37,10 @@ function turnsFromSteps(steps) {
             ? "Mantenha-se à "
             : "Vire à ") + side;
     }
-    if (instruction) turns.push({ at, instruction });
+    if (instruction) {
+      const street = step.name?.trim();
+      turns.push({ at, instruction, ...(street ? { street } : {}) });
+    }
     at += step.distance;
   }
   return turns;

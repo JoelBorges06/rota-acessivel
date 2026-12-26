@@ -230,6 +230,20 @@ const {
   guidancePlan,
   guidanceUpdate,
 } = require("../src/guidance");
+test("Painel mostra a rua de destino da manobra se o roteador informar o nome", () => {
+  const turns = turnsFromSteps([
+    { distance: 50, maneuver: { type: "depart" } },
+    {
+      distance: 80,
+      name: " Rua da Praia ",
+      maneuver: { type: "turn", modifier: "right" },
+    },
+    { distance: 10, name: " ", maneuver: { type: "turn", modifier: "left" } },
+  ]);
+  assert.equal(turns[0].at, 50);
+  assert.equal(turns[0].street, "Rua da Praia");
+  assert.equal(turns[1].street, undefined);
+});
 test("Voz usa manobras do roteador, antecipa e confirma a curva uma vez", () => {
   const turns = turnsFromSteps([
     { distance: 100, maneuver: { type: "depart" } },

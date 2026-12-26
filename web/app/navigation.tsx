@@ -1,4 +1,6 @@
-import { quality } from "./trips";
+import { minutes, quality } from "./trips";
+import Icon from "./planner-icon";
+import "./navigation.css";
 import { rememberFix } from "./location";
 import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { guidancePlan, guidanceUpdate } from "../../src/guidance";
@@ -22,6 +24,7 @@ type Fix = {
   accuracy: number;
 };
 export default function Navigation({
+  speed,
   eco,
   map,
   route,
@@ -31,6 +34,7 @@ export default function Navigation({
   reroute,
   following,
 }: {
+  speed: number;
   map: ml.Map;
   eco: boolean;
   route: Route;
@@ -88,10 +92,12 @@ export default function Navigation({
   }, [path, reroute, destination]);
   useLayoutEffect(() => {
     following.current = active;
+    map.resize();
     return () => {
+      if (active) map.jumpTo({ pitch: 0, bearing: 0 });
       following.current = false;
     };
-  }, [active, following]);
+  }, [active, following, map]);
   const [fix, setFix] = useState<Fix | null>(null);
   const [follow, setFollow] = useState(true);
   const [notice, setNotice] = useState("");
@@ -360,7 +366,9 @@ export default function Navigation({
       map.easeTo({
         center: [lon, lat],
         bearing: bearing ?? map.getBearing(),
-        zoom: Math.max(16, map.getZoom()),
+        zoom: Math.max(17, map.getZoom()),
+        pitch: eco ? 0 : 42,
+        offset: [0, Math.max(0, (map.getContainer().clientHeight - 470) * 0.3)],
         duration: 350,
       });
   }, [map, active, fix, follow, path, eco]);
@@ -384,18 +392,75 @@ export default function Navigation({
   function finish() {
     setActive(false);
     setFix(null);
-    setNotice("");
+  }
+  const wasActive = useRef(false);
+  useLayoutEffect(() => {
+    const ended = wasActive.current && !active;
+    wasActive.current = active;
+    if (!ended) return;
     const bounds = new ml.LngLatBounds();
     path.forEach(([lat, lon]) => bounds.extend([lon, lat]));
     map.fitBounds(bounds, {
       bearing: 0,
+      pitch: 0,
       padding: { top: 76, left: 36, right: 52, bottom: 94 },
       maxZoom: 17,
       duration: 350,
     });
-  }
+  }, [active, map, path]);
+  const progress = fix?.path === path ? fix.progress : null;
+  const reliable =
+    progress && fix && fix.accuracy <= 30 && progress.nearest <= 25;
+  const next = reliable
+    ? route.turns?.find((t) => t.at >= progress.at - 4)
+    : null;
+  const gap = next && progress ? Math.max(0, next.at - progress.at) : null;
+  const remaining = reliable ? progress.remaining : null;
+  const arrived =
+    reliable &&
+    progress.remaining <= 12 &&
+    progress.direct <= 12 &&
+    fix.accuracy <= 15 &&
+    progress.nearest <= 12;
+  const eta =
+    remaining === null ? null : arrived ? 0 : minutes(remaining, speed);
+  const distance = (m: number) =>
+    m >= 1000
+      ? (m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km"
+      : Math.round(m) + " m";
+  const instruction =
+    notice ||
+    (!fix
+      ? "Buscando localização…"
+      : !progress
+        ? "Atualizando rota…"
+        : !reliable
+          ? fix.accuracy > 30
+            ? "GPS impreciso"
+            : "Fora da rota"
+          : arrived
+            ? "Você chegou ao destino"
+            : next?.instruction ||
+              (progress.remaining <= 20
+                ? navigationProgress(path, fix.position, fix.accuracy, progress)
+                : "Siga pela rota"));
+  const symbol = !reliable
+    ? "gps"
+    : arrived
+      ? "check"
+      : instruction.includes("direita")
+        ? "right"
+        : instruction.includes("esquerda")
+          ? "left"
+          : instruction.includes("retorno")
+            ? "uturn"
+            : instruction.includes("rotatória")
+              ? "repeat"
+              : next || progress.remaining <= 20
+                ? "pin"
+                : "straight";
   return (
-    <section className="nav-panel" aria-label="Navegação">
+    <section className={active ? "drive" : "nav-panel"} aria-label="Navegação">
       {!active && (
         <button
           className="primary"
@@ -406,85 +471,122 @@ export default function Navigation({
           {checking ? "Verificando rota…" : "Iniciar navegação"}
         </button>
       )}
-      {notice && <div role="status">{notice}</div>}
-      {active && routing && <div role="status">{routing}</div>}
-      {active && caption && (
-        <div
-          className="nav-caption"
-          aria-live={voice && !audioError ? "off" : "polite"}
-        >
-          {caption}
-        </div>
-      )}
-      {active && audioError && voice && (
-        <div role="status">
-          Voz indisponível. Confira as orientações na tela.
-        </div>
-      )}
+      {!active && notice && <div role="status">{notice}</div>}
       {active && (
         <>
-          {fix && (
-            <div>
-              <strong>
-                {navigationProgress(
-                  path,
-                  fix.position,
-                  fix.accuracy,
-                  fix.path === path
-                    ? fix.progress
-                    : track(path, fix.position, destination),
-                )}
-              </strong>
-              <small>
-                GPS · {quality(fix.accuracy)} · {Math.ceil(fix.accuracy)} m
-              </small>
-              {background && (
-                <small>GPS ativo mesmo com a tela bloqueada</small>
-              )}
-              {background === false && (
-                <small>GPS apenas com a tela aberta</small>
-              )}
+          <div className="drive-top">
+            <div className="maneuver">
+              <span className="direction">
+                <Icon name={symbol} />
+              </span>
+              <div>
+                <strong>
+                  {gap === null
+                    ? instruction
+                    : gap <= 9
+                      ? "Agora"
+                      : distance(gap)}
+                </strong>
+                {gap !== null && <div>{instruction}</div>}
+                {next?.street && <small>{next.street}</small>}
+              </div>
             </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              aria-label="Orientações por voz"
-              aria-pressed={voice}
-              onClick={() => {
-                if (voice) silence();
-                else {
-                  setAudioError(false);
-                  speak(caption || "Voz ativada.");
-                }
-                setVoice(!voice);
-              }}
-            >
-              {voice ? "Silenciar" : "Ativar voz"}
-            </button>
-            {last && (
+            <div role="status">{routing}</div>
+            {caption && (
+              <div
+                className="drive-warning"
+                aria-live={voice && !audioError ? "off" : "polite"}
+              >
+                {caption}
+              </div>
+            )}
+            {audioError && voice && (
+              <div role="status">
+                Voz indisponível. Confira as orientações na tela.
+              </div>
+            )}
+          </div>
+          <div className="drive-bottom">
+            <div className="drive-tools">
               <button
-                disabled={!voice}
+                aria-label="Orientações por voz"
+                title={voice ? "Silenciar" : "Ativar voz"}
+                aria-pressed={voice}
                 onClick={() => {
-                  setCaption(last);
-                  if (nativeId.current)
-                    mobileBridge()?.postMessage(
-                      JSON.stringify({ type: "repeat", id: nativeId.current }),
-                    );
+                  if (voice) silence();
                   else {
-                    silence();
-                    speak(last);
+                    setAudioError(false);
+                    speak(caption || "Voz ativada.");
                   }
+                  setVoice(!voice);
                 }}
               >
-                Repetir orientação
+                <Icon name={voice ? "sound" : "quiet"} />
               </button>
-            )}
-            {!follow && (
-              <button onClick={() => setFollow(true)}>Recentrar</button>
-            )}
-            <button onClick={finish} aria-label="Encerrar navegação">
-              Encerrar
-            </button>
+              {last && (
+                <button
+                  aria-label="Repetir orientação"
+                  title="Repetir orientação"
+                  disabled={!voice}
+                  onClick={() => {
+                    setCaption(last);
+                    if (nativeId.current)
+                      mobileBridge()?.postMessage(
+                        JSON.stringify({
+                          type: "repeat",
+                          id: nativeId.current,
+                        }),
+                      );
+                    else {
+                      silence();
+                      speak(last);
+                    }
+                  }}
+                >
+                  <Icon name="repeat" />
+                </button>
+              )}
+              {!follow && (
+                <button onClick={() => setFollow(true)}>
+                  <Icon name="gps" />
+                  Recentrar
+                </button>
+              )}
+            </div>
+            <div className="drive-summary">
+              <div>
+                <strong>
+                  {eta === null ? "Rota Acessível" : eta + " min"}
+                </strong>
+                {remaining !== null && eta !== null && (
+                  <div>
+                    {distance(remaining)}{" "}
+                    <span>
+                      Chegada ≈{" "}
+                      {new Date(Date.now() + eta * 60000).toLocaleTimeString(
+                        "pt-BR",
+                        { hour: "2-digit", minute: "2-digit" },
+                      )}
+                    </span>
+                  </div>
+                )}
+                {fix && (
+                  <small>
+                    GPS · {quality(fix.accuracy)} · {Math.ceil(fix.accuracy)} m
+                  </small>
+                )}
+                {background !== null && (
+                  <small>
+                    {background
+                      ? "GPS ativo com tela bloqueada"
+                      : "GPS apenas em tela aberta"}
+                  </small>
+                )}
+              </div>
+              <button onClick={finish} aria-label="Encerrar navegação">
+                Encerrar
+              </button>
+            </div>
           </div>
         </>
       )}

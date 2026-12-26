@@ -1,0 +1,199 @@
+.planner:has(.drive) > :is(header, aside),
+.planner .mapbox:has(.drive) :is(.slope-key, .pin[title="Origem"]) {
+  display: none;
+}
+.planner .mapbox:has(.drive) {
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+}
+.planner .mapbox:has(.drive) .maplibregl-ctrl-top-right {
+  top: 36%;
+  right: 4px;
+}
+.planner .drive {
+  --surface: white;
+  --text: #0e3337;
+  --accent: #00645c;
+  --shadow: 0 4px 20px #00292933, 0 1px 3px #00292920;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.32;
+}
+.contrast-mode .planner .drive {
+  --surface: #102e37;
+  --text: #f1f8fa;
+  --accent: #78ead0;
+}
+.drive-top,
+.drive-bottom {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(490px, calc(100% - 24px));
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+}
+.drive-top {
+  top: max(12px, env(safe-area-inset-top));
+  max-height: 32%;
+  overflow: auto;
+  background: #00645c;
+  color: white;
+  box-shadow: var(--shadow);
+  border-radius: 22px;
+  padding: 16px;
+}
+.maneuver,
+.drive-tools,
+.drive-summary,
+.planner .drive button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.drive-top .direction {
+  display: grid;
+  place-items: center;
+  background: var(--lime);
+  color: #083734;
+  border-radius: 18px;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  margin-right: 4px;
+}
+.direction svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 2.4;
+}
+.maneuver strong,
+.drive-summary strong {
+  display: block;
+  font-size: 1.55em;
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+}
+.maneuver {
+  font-weight: 600;
+  font-size: 1.1em;
+}
+.planner .drive small {
+  display: block;
+  font-size: 0.85em;
+  color: inherit;
+  font-weight: 400;
+  margin: 3px 0 0;
+}
+.drive-top > div:not(.maneuver):not(:empty) {
+  margin-top: 10px;
+  border-top: 1px solid #ffffff55;
+  padding-top: 8px;
+}
+.drive-bottom {
+  bottom: calc(32px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.drive-tools {
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.planner .drive button {
+  pointer-events: auto;
+  justify-content: center;
+  min-width: 46px;
+  min-height: 46px;
+  width: auto;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 650;
+  box-shadow: var(--shadow);
+}
+.planner .drive button[aria-pressed="true"] {
+  background: #00645c;
+  color: #dcff08;
+}
+.planner .drive button:focus-visible {
+  outline: 3px solid #ffa600;
+  outline-offset: 2px;
+}
+.planner .drive button:active {
+  transform: scale(0.96);
+}
+.drive-summary {
+  justify-content: space-between;
+  pointer-events: auto;
+  border-radius: 22px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  background: var(--surface);
+  max-height: 27dvh;
+  overflow: auto;
+}
+.drive-summary strong {
+  color: var(--accent);
+}
+.planner .drive-summary button {
+  flex: none;
+  white-space: nowrap;
+  background: var(--lime);
+  color: #093733;
+  box-shadow: none;
+}
+.drive-summary span {
+  display: inline-block;
+}
+.large-mode .planner .drive {
+  font-size: 19px;
+}
+@media (max-width: 360px), (max-height: 600px) {
+  .drive-summary {
+    padding: 10px 12px;
+  }
+  .drive-summary > div {
+    font-size: 0.9em;
+  }
+  .drive-tools {
+    gap: 5px;
+  }
+  .planner .drive-tools button {
+    padding-inline: 9px;
+  }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .drive-top,
+  .drive-bottom {
+    left: 12px;
+    transform: none;
+    width: 37%;
+    max-height: 43%;
+    overflow: auto;
+  }
+  .drive-top,
+  .drive-summary {
+    padding: 9px 12px;
+  }
+  .drive-bottom {
+    bottom: 10px;
+    pointer-events: auto;
+  }
+  .drive-tools {
+    margin-bottom: 4px;
+  }
+  .planner .drive {
+    font-size: 14px;
+  }
+  .drive-top .direction {
+    width: 44px;
+    height: 44px;
+  }
+}
