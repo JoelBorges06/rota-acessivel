@@ -56,6 +56,7 @@ async function download(key: string, signal: AbortSignal) {
 
 let salvadorGrid: Int16Array | undefined;
 export async function measure(routes: Route[], cancel: AbortSignal) {
+  cancel.throwIfAborted();
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(18000)]);
   if (
     routes.every((r) =>
@@ -97,18 +98,35 @@ export async function measure(routes: Route[], cancel: AbortSignal) {
   }
   const tiles = new Map<string, Uint8ClampedArray>();
   const queue = Array.from(keys);
+  let incomplete = false;
+  let failures = 0;
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       while (queue.length) {
-        signal.throwIfAborted();
+        cancel.throwIfAborted();
+        if (signal.aborted || failures >= 4) {
+          incomplete = true;
+          return;
+        }
         const key = queue.pop()!;
-        tiles.set(key, await download(key, signal));
+        try {
+          tiles.set(key, await download(key, signal));
+        } catch {
+          cancel.throwIfAborted();
+          // Missing blocks invalidate only profiles that actually use them.
+          failures++;
+          incomplete = true;
+          if (signal.aborted) return;
+        }
       }
     }),
   );
+  cancel.throwIfAborted();
+  if (incomplete && !tiles.size) throw Error("Elevação indisponível");
   function height(p: Point) {
     let h = 0;
     for (const [x, y, weight] of pixels(p)) {
+      if (weight === 0) continue;
       const tile = tiles.get(tileKey(x, y));
       const i = 4 * ((y % side) * side + (x % side));
       if (!tile || tile[i + 3] !== 255) return null;
@@ -120,6 +138,7 @@ export async function measure(routes: Route[], cancel: AbortSignal) {
   }
   return {
     local: false,
+    incomplete,
     measured: routes.map((r) => ({ ...r, terrain: terrain(r.path, height) })),
   };
 }

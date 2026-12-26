@@ -25,6 +25,69 @@ const planner = ts.transpileModule(
 new Function("exports", "require", planner)(trips, (name) =>
   name === "./mobile-navigation" ? {} : require(name),
 );
+test("Elevação parcial mantém a opção medida e exclui a desconhecida do limite", async () => {
+  const routing = require("../src/routing");
+  const code = ts.transpileModule(
+    fs.readFileSync("web/app/elevation.ts", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  const api = {};
+  let missing = true;
+  const pixels = new Uint8ClampedArray(256 * 256 * 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = 128;
+    pixels[i + 3] = 255;
+  }
+  const canvas = {
+    getContext: () => ({
+      drawImage() {},
+      getImageData: () => ({ data: pixels }),
+    }),
+  };
+  new Function(
+    "exports",
+    "require",
+    "fetch",
+    "createImageBitmap",
+    "document",
+    code,
+  )(
+    api,
+    () => routing,
+    async (url) => ({
+      ok: !missing || !url.includes("/2049/"),
+      blob: async () => ({}),
+    }),
+    async () => ({ width: 256, height: 256, close() {} }),
+    { createElement: () => canvas },
+  );
+  const routes = [0.04, 0.12].map((lon) => ({
+    m: 222,
+    min: 4,
+    path: [
+      [0.04, lon],
+      [0.042, lon],
+    ],
+  }));
+  const ctrl = new AbortController();
+  const first = await api.measure(routes, ctrl.signal);
+  assert.equal(first.incomplete, true);
+  assert.equal(first.measured[1].terrain, null);
+  assert.equal(routing.rank(first.measured, [], [], 2).length, 1);
+  missing = false;
+  const second = await api.measure(routes, ctrl.signal);
+  assert.equal(second.incomplete, false);
+  assert.equal(routing.rank(second.measured, [], [], 2).length, 2);
+  ctrl.abort();
+  await assert.rejects(api.measure(routes, ctrl.signal), {
+    name: "AbortError",
+  });
+});
 test("Ritmo e qualidade do GPS respeitam os limites", () => {
   assert.equal(trips.minutes(1000, 4), 15);
   assert.equal(trips.minutes(1000, 2), 30);

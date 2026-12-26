@@ -1210,11 +1210,14 @@ export default function Page() {
         )}
         {hasRoutes && (
           <div role="status" className="text-sm mb-2">
-            {demError ? (
+            {demError || grid?.incomplete ? (
               <>
-                Elevação indisponível.{" "}
+                {demError
+                  ? "Elevação indisponível."
+                  : "Parte dos dados de elevação não carregou. Com um limite de inclinação ativo, só mostramos rotas com medição completa."}{" "}
                 <button
                   onClick={() => {
+                    setSearch(undefined);
                     setAnalysis(undefined);
                     setAttempt(attempt + 1);
                   }}
