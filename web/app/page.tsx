@@ -12,6 +12,7 @@ import {
 import { Reports, Photo } from "./reports";
 import { Offline } from "./offline";
 import dynamic from "next/dynamic";
+import Recovery from "./recovery";
 import { Reading, Assessment } from "./access";
 import "./access.css";
 import Regions from "./regions";
@@ -350,6 +351,21 @@ export default function Page() {
     [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [register, setRegister] = useState(false);
+  const [recover, setRecover] = useState<"request" | "code">();
+  const accountBox = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function openCode() {
+      if (auth && (localAuth || hosted) && location.hash === "#recuperar") {
+        document
+          .querySelector<HTMLDialogElement>("dialog.regions[open]")
+          ?.close();
+        setRecover("code");
+      }
+    }
+    openCode();
+    window.addEventListener("hashchange", openCode);
+    return () => window.removeEventListener("hashchange", openCode);
+  }, []);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const seq = useRef(0);
@@ -829,6 +845,35 @@ export default function Page() {
   return (
     <main className={"planner" + (collapsed ? " compact" : "")}>
       <Connection />
+      {recover && (
+        <Recovery
+          initial={email}
+          withCode={recover === "code"}
+          close={(login, id) => {
+            setRecover(undefined);
+            if (location.hash === "#recuperar")
+              history.replaceState(
+                history.state,
+                "",
+                location.pathname + location.search,
+              );
+            if (login && (!account || account === id)) {
+              setRegister(false);
+              setNotice("");
+              setEmail(login);
+              setCollapsed(false);
+              if (account && auth) void auth.signOut({ scope: "local" });
+              requestAnimationFrame(() => {
+                if (accountBox.current) {
+                  accountBox.current.open = true;
+                  accountBox.current.scrollIntoView({ block: "center" });
+                  document.getElementById("password")?.focus();
+                }
+              });
+            }
+          }}
+        />
+      )}
       <header style={{ backgroundImage: "url(" + contours.src + ")" }}>
         <h1>
           <img src={pages + "/rota.svg"} width={52} height={52} alt="" />
@@ -1362,7 +1407,7 @@ export default function Page() {
           busy={busy}
         />
         {auth && !demo && (
-          <details>
+          <details ref={accountBox}>
             <summary>Conta{account ? " · Conectada" : ""}</summary>
             {hosted && (
               <small>
@@ -1480,6 +1525,19 @@ export default function Page() {
                         : "Entrar"
                       : "Receber link de acesso"}
                 </button>
+                {(localAuth || hosted) && !register && (
+                  <button
+                    className="forgot"
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setNotice("");
+                      setRecover("request");
+                    }}
+                  >
+                    Esqueci minha senha
+                  </button>
+                )}
                 {(localAuth || hosted) && (
                   <button
                     type="button"

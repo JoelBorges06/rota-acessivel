@@ -196,6 +196,7 @@ export default function Regions({
   }
   useEffect(() => {
     setRecent(remembered());
+    if (location.hash === "#recuperar") return;
     const show = () => showDialog(dialog.current);
     const observer = new MutationObserver(() => {
       if (!document.querySelector(".opening")) {
