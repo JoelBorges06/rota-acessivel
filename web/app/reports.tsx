@@ -139,7 +139,22 @@ export function Reports({
     if (token)
       request("dashboard")
         .then((v) => {
-          if (current) set(v ?? undefined);
+          if (current)
+            set(
+              v &&
+                [v.users, v.shared, v.reports].every(Number.isFinite) &&
+                Array.isArray(v.areas) &&
+                v.areas.every(
+                  (a: Stats["areas"][number]) =>
+                    a &&
+                    Number.isFinite(a.reports) &&
+                    [a.lat, a.lon].every(
+                      (x) => typeof x === "string" || Number.isFinite(x),
+                    ),
+                )
+                ? v
+                : undefined,
+            );
         })
         .catch(() => {
           if (current) set(undefined);

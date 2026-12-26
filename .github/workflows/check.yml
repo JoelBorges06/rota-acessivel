@@ -19,6 +19,16 @@ jobs:
       - run: npm ci --prefix mobile
       - run: node node_modules/typescript/bin/tsc -p mobile --noEmit
       - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: mock-key
+          NEXT_PUBLIC_ROTA_COMMUNITY: "1"
+      - name: Testar fluxos de interface com serviços simulados
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rota-ui" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          npm run start -w web &
+          curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:3000/ -o /dev/null
+          NODE_PATH="$RUNNER_TEMP/rota-ui/node_modules" node test/interface.cjs
       - run: npm run db:setup
       - name: Verificar limite de inclinação salvo por conta
         run: |
