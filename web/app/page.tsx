@@ -351,6 +351,7 @@ export default function Page() {
     [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [register, setRegister] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState("");
   const [recover, setRecover] = useState<"request" | "code">();
   const accountBox = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -515,6 +516,7 @@ export default function Page() {
     const sub = auth?.onAuthStateChange((_, s) => {
       const id = s?.user.id || "";
       if (active.current !== id) {
+        setConfirmEmail("");
         setReports([]);
         setPublish(false);
         setPhoto(undefined);
@@ -858,6 +860,7 @@ export default function Page() {
                 location.pathname + location.search,
               );
             if (login && (!account || account === id)) {
+              setConfirmEmail("");
               setRegister(false);
               setNotice("");
               setEmail(login);
@@ -1427,6 +1430,88 @@ export default function Page() {
               >
                 Sair
               </button>
+            ) : confirmEmail ? (
+              <form
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (pending) return;
+                  const form = event.currentTarget;
+                  const resend =
+                    (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                      "value",
+                    ) === "resend";
+                  setPending(true);
+                  setNotice("");
+                  try {
+                    const { error } = resend
+                      ? await auth.resend({
+                          type: "signup",
+                          email: confirmEmail,
+                          options: { emailRedirectTo: location.origin + "/" },
+                        })
+                      : await auth.verifyOtp({
+                          type: "signup",
+                          email: confirmEmail,
+                          token: String(new FormData(form).get("code")).trim(),
+                        });
+                    setNotice(
+                      error?.status === 429
+                        ? "Muitas tentativas. Aguarde um pouco e tente novamente."
+                        : error &&
+                            (resend || !error.status || error.status >= 500)
+                          ? "Serviço indisponível. Tente novamente."
+                          : error
+                            ? "Código inválido ou expirado. Confira o último e-mail ou peça outro código."
+                            : resend
+                              ? "Confira o novo código no seu e-mail, inclusive na pasta de spam."
+                              : "Cadastro confirmado. Você entrou na conta.",
+                    );
+                    if (!error && resend) form.reset();
+                  } catch {
+                    setNotice("Confira sua conexão e tente novamente.");
+                  } finally {
+                    setPending(false);
+                  }
+                }}
+              >
+                <p style={{ overflowWrap: "anywhere" }}>
+                  Digite o código enviado para <strong>{confirmEmail}</strong>{" "}
+                  para confirmar o cadastro. Confira também a pasta de spam.
+                </p>
+                <label htmlFor="signup-code">Código de verificação</label>
+                <input
+                  id="signup-code"
+                  name="code"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6,10}"
+                  required
+                  title="Digite o código numérico do e-mail"
+                  autoFocus
+                  readOnly={pending}
+                />
+                <button type="submit" className="go" disabled={pending}>
+                  {pending ? "Aguarde…" : "Confirmar meu cadastro"}
+                </button>
+                <button
+                  type="submit"
+                  value="resend"
+                  formNoValidate
+                  disabled={pending}
+                >
+                  Reenviar código
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setConfirmEmail("");
+                    setNotice("");
+                  }}
+                >
+                  Voltar para entrar
+                </button>
+              </form>
             ) : (
               <form
                 onSubmit={async (e) => {
@@ -1452,6 +1537,16 @@ export default function Page() {
                               : {}),
                           })
                         : await auth.signInWithPassword(credentials);
+                      if (
+                        hosted &&
+                        !localAuth &&
+                        (error?.code === "email_not_confirmed" ||
+                          (register && !error && !data.session))
+                      ) {
+                        setRegister(false);
+                        setConfirmEmail(credentials.email);
+                        return;
+                      }
                       if (error) {
                         setNotice(
                           error.status === 400 || error.status === 422
@@ -1495,6 +1590,7 @@ export default function Page() {
                 <input
                   required
                   id="email"
+                  readOnly={pending}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
