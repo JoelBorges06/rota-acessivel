@@ -1,5 +1,53 @@
 const { track, locate, slopeSegments } = require("./routing");
 
+function walkingOptions(routes) {
+  if (!Array.isArray(routes)) return [];
+  const options = [];
+  for (const route of routes) {
+    const points = route?.geometry?.coordinates;
+    if (
+      !Array.isArray(points) ||
+      points.length < 2 ||
+      !points.every(
+        (p) =>
+          Array.isArray(p) &&
+          Number.isFinite(p[0]) &&
+          Number.isFinite(p[1]) &&
+          Math.abs(p[0]) <= 180 &&
+          Math.abs(p[1]) <= 90,
+      ) ||
+      !Number.isFinite(route.distance) ||
+      route.distance <= 0 ||
+      !Number.isFinite(route.duration) ||
+      route.duration < 0 ||
+      !Array.isArray(route.legs) ||
+      !route.legs.length ||
+      !route.legs.every(
+        (leg) =>
+          Array.isArray(leg?.steps) &&
+          leg.steps.every(
+            (step) =>
+              Number.isFinite(step?.distance) &&
+              step.distance >= 0 &&
+              typeof step.maneuver?.type === "string" &&
+              (step.maneuver.modifier == null ||
+                typeof step.maneuver.modifier === "string"),
+          ),
+      )
+    )
+      continue;
+    if (!points.some((p) => p[0] !== points[0][0] || p[1] !== points[0][1]))
+      continue;
+    options.push({
+      m: Math.round(route.distance),
+      turns: turnsFromSteps(route.legs.flatMap((leg) => leg.steps)),
+      min: Math.max(1, Math.round(route.duration / 60)),
+      path: points.map(([lon, lat]) => [lat, lon]),
+    });
+  }
+  return options;
+}
+
 function turnsFromSteps(steps) {
   const turns = [];
   let at = 0;
@@ -38,7 +86,7 @@ function turnsFromSteps(steps) {
             : "Vire à ") + side;
     }
     if (instruction) {
-      const street = step.name?.trim();
+      const street = typeof step.name === "string" ? step.name.trim() : "";
       turns.push({ at, instruction, ...(street ? { street } : {}) });
     }
     at += step.distance;
@@ -134,4 +182,9 @@ function guidanceUpdate(
   if (alerts.length) onAlert?.(alerts.join(" "));
   return messages.join(" ");
 }
-module.exports = { turnsFromSteps, guidancePlan, guidanceUpdate };
+module.exports = {
+  walkingOptions,
+  turnsFromSteps,
+  guidancePlan,
+  guidanceUpdate,
+};

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import type { Point, Route } from "../../src/routing";
+import { validPoint } from "./trips";
 type Area = {
   name: string;
   center: Point;
@@ -24,7 +25,24 @@ export function Offline({
   useEffect(() => {
     try {
       const list = JSON.parse(localStorage.getItem("rota-offline") || "[]");
-      if (Array.isArray(list)) set(list);
+      if (!Array.isArray(list)) throw Error();
+      const valid = list.filter(
+        (a: Area) =>
+          typeof a?.name === "string" &&
+          typeof a.date === "string" &&
+          validPoint(a.center) &&
+          Array.isArray(a.path) &&
+          a.path.every(validPoint) &&
+          Array.isArray(a.roads) &&
+          a.roads.every(
+            (line) => Array.isArray(line) && line.every(validPoint),
+          ),
+      );
+      set(valid);
+      if (valid.length !== list.length)
+        note(
+          "Alguns mapas salvos estão incompletos. Baixe essas regiões novamente.",
+        );
     } catch {
       note("Não foi possível abrir os mapas.");
     }
@@ -43,8 +61,19 @@ export function Offline({
         process.env.NODE_ENV !== "production"
       )
         throw Error("production");
-      await navigator.serviceWorker.register(base + "/rota-offline.js");
-      await navigator.serviceWorker.ready;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          navigator.serviceWorker
+            .register(base + "/rota-offline.js")
+            .then(() => navigator.serviceWorker.ready),
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => reject(Error("offline")), 15000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
       const [y, x] = center;
       const query =
         "[out:json][timeout:18];way[highway](" +
@@ -127,6 +156,7 @@ export function Offline({
           </button>
           <button
             aria-label={"Remover mapa " + a.name}
+            disabled={busy}
             onClick={() => {
               try {
                 store(areas.filter((v) => v !== a));

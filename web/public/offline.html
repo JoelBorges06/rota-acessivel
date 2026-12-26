@@ -53,8 +53,28 @@
   </p>
   © OpenStreetMap e colaboradores · ODbL · openstreetmap.org/copyright
   <script>
-    const list = JSON.parse(localStorage.getItem("rota-offline") || "[]"),
-      s = document.querySelector("select"),
+    const point = (p) =>
+      Array.isArray(p) &&
+      p.length === 2 &&
+      p.every(Number.isFinite) &&
+      Math.abs(p[0]) <= 90 &&
+      Math.abs(p[1]) <= 180;
+    let list = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem("rota-offline") || "[]");
+      if (Array.isArray(saved))
+        list = saved.filter(
+          (a) =>
+            typeof a?.name === "string" &&
+            typeof a.date === "string" &&
+            point(a.center) &&
+            Array.isArray(a.path) &&
+            a.path.every(point) &&
+            Array.isArray(a.roads) &&
+            a.roads.every((line) => Array.isArray(line) && line.every(point)),
+        );
+    } catch {}
+    const s = document.querySelector("select"),
       ctx = document.querySelector("canvas").getContext("2d");
     list.forEach((a, i) =>
       s.add(
@@ -68,7 +88,8 @@
         ),
       ),
     );
-    if (location.hash) s.value = location.hash.slice(1);
+    if (/^#\d+$/.test(location.hash) && list[location.hash.slice(1)])
+      s.value = location.hash.slice(1);
     function draw() {
       const area = list[s.value];
       if (!area) {

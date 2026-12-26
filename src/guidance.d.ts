@@ -6,6 +6,7 @@ export type Step = {
 };
 type Cue = { at: number; text: string; turn?: boolean };
 export function turnsFromSteps(steps: Step[]): NonNullable<Route["turns"]>;
+export function walkingOptions(routes: unknown): Route[];
 export function guidancePlan(route: Route, items: Obstacle[]): Cue[];
 export function guidanceUpdate(
   path: Point[],

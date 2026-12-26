@@ -42,9 +42,12 @@ export function Photo({
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext("2d");
-      if (!ctx) throw Error();
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      img.close();
+      try {
+        if (!ctx) throw Error();
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      } finally {
+        img.close();
+      }
       for (const q of [0.76, 0.55, 0.35, 0.2]) {
         const url = canvas.toDataURL("image/jpeg", q);
         if (url.length <= 80000) {
@@ -123,16 +126,28 @@ export function Reports({
     [photo, view] = useState<{ o: Obstacle; src: string }>(),
     [waiting, wait] = useState(false);
   const live = useRef(true);
+  const photoSequence = useRef(0);
   useEffect(() => {
     live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    let current = true;
+    view(undefined);
     if (token)
       request("dashboard")
         .then((v) => {
-          if (live.current) set(v);
+          if (current) set(v ?? undefined);
         })
-        .catch(() => set(undefined));
+        .catch(() => {
+          if (current) set(undefined);
+        });
+    else set(undefined);
     return () => {
-      live.current = false;
+      current = false;
+      photoSequence.current++;
     };
   }, [token, items]);
   async function check(o: Obstacle, present: boolean) {
@@ -195,17 +210,20 @@ export function Reports({
                 {(o.hasPhoto || o.photo) && (
                   <button
                     onClick={async () => {
+                      const revision = ++photoSequence.current;
                       if (photo?.o === o) return view(undefined);
+                      view(undefined);
                       try {
-                        view({
-                          o,
-                          src:
-                            o.photo ??
-                            (await request("obstacles/" + o.id + "/photo"))
-                              .photo,
-                        });
+                        const src =
+                          o.photo ??
+                          (await request("obstacles/" + o.id + "/photo")).photo;
+                        if (revision !== photoSequence.current) return;
+                        if (!src) throw Error();
+                        view({ o, src });
+                        note("");
                       } catch {
-                        note("Foto indisponível.");
+                        if (revision === photoSequence.current)
+                          note("Foto indisponível.");
                       }
                     }}
                   >

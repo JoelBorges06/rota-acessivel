@@ -4,7 +4,7 @@ self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
       .open(cacheName)
-      .then((cache) => cache.add(reader))
+      .then((cache) => cache.add(new Request(reader, { cache: "reload" })))
       .then(() => self.skipWaiting()),
   ),
 );
@@ -22,5 +22,17 @@ self.addEventListener("fetch", (event) => {
     ].includes(url.pathname)
   )
     return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(reader)));
+  event.respondWith(
+    (async () => {
+      const fallback = () =>
+        caches.open(cacheName).then((cache) => cache.match(reader));
+      try {
+        const response = await fetch(event.request);
+        if (response.status >= 500) return (await fallback()) ?? response;
+        return response;
+      } catch {
+        return (await fallback()) ?? Response.error();
+      }
+    })(),
+  );
 });

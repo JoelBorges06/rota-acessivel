@@ -16,7 +16,7 @@ type Library = {
   eco: boolean;
 };
 const empty: Library = { history: [], speed: 4, eco: false };
-function valid(p: unknown): p is Point {
+export function validPoint(p: unknown): p is Point {
   return (
     Array.isArray(p) &&
     p.length === 2 &&
@@ -26,7 +26,7 @@ function valid(p: unknown): p is Point {
   );
 }
 function place(p: Place) {
-  return valid(p?.point) && typeof p.label === "string";
+  return validPoint(p?.point) && typeof p.label === "string";
 }
 export function parseTrip(hash: string) {
   if (!hash.startsWith("#trajeto=")) return;
@@ -34,7 +34,7 @@ export function parseTrip(hash: string) {
   if (coords.length !== 4 || coords.some((v) => !v.trim())) return;
   const a = coords.slice(0, 2).map(Number),
     b = coords.slice(2).map(Number);
-  if (valid(a) && valid(b)) return [a, b] as [Point, Point];
+  if (validPoint(a) && validPoint(b)) return [a, b] as [Point, Point];
 }
 export function useLibrary(account: string) {
   const id = account || "local",

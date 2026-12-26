@@ -143,6 +143,7 @@ export default function Regions({
   }
   const gpsCheck = useGpsCheck();
   const [settings, setSettings] = useState<string>();
+  const [catalogFailed, setCatalogFailed] = useState(false);
   async function gps(list: City[], mode: "center" | "origin") {
     const n = ++request.current;
     setNotice("Localizando…");
@@ -215,16 +216,33 @@ export default function Regions({
 
   useEffect(() => {
     let live = true;
+    setCatalogFailed(false);
     fetch((process.env.NEXT_PUBLIC_PAGES_PATH || "") + "/cidades.json", {
       signal: AbortSignal.timeout(12000),
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
       .then((list: City[]) => {
+        if (
+          !Array.isArray(list) ||
+          !list.length ||
+          !list.every(
+            (c) =>
+              Array.isArray(c) &&
+              typeof c[1] === "string" &&
+              Object.hasOwn(states, c[2]) &&
+              Number.isFinite(c[3]) &&
+              Number.isFinite(c[4]),
+          )
+        )
+          throw Error();
         if (live) setCities(list);
       })
       .catch(() => {
         if (live) {
-          setNotice("Não foi possível carregar o catálogo de cidades.");
+          setCatalogFailed(true);
         }
       });
     return () => {
@@ -361,7 +379,12 @@ export default function Regions({
         )}
         <small role="status">{notice}</small>
         <GpsSettings action={settings} />
-        {!cities.length && !pending && notice && (
+        {catalogFailed && (
+          <small role="status">
+            Não foi possível carregar o catálogo de cidades.
+          </small>
+        )}
+        {catalogFailed && !pending && (
           <button
             onClick={() => {
               setNotice("");
@@ -465,7 +488,9 @@ export default function Regions({
               <p role="status">
                 {cities.length
                   ? "Nenhum resultado encontrado."
-                  : "Carregando cidades…"}
+                  : catalogFailed
+                    ? "Catálogo indisponível."
+                    : "Carregando cidades…"}
               </p>
             )}
           </div>

@@ -158,7 +158,7 @@ class Api {
     const user = await owner(token);
     if (
       typeof data?.type !== "string" ||
-      !data.type.trim() ||
+      ![...types, "Calçada bloqueada", "Obra na via"].includes(data.type) ||
       (data.photo != null &&
         (typeof data.photo !== "string" ||
           data.photo.length > 80000 ||

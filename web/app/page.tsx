@@ -8,6 +8,7 @@ import {
   useLibrary,
   minutes,
   parseTrip,
+  validPoint,
 } from "./trips";
 import { Reports, Photo } from "./reports";
 import { Offline } from "./offline";
@@ -27,7 +28,7 @@ import "./dark.css";
 import "./tools.css";
 import Picker from "./picker";
 import Address, { selectedPoint, selectedGps } from "./address";
-import { turnsFromSteps, type Step } from "../../src/guidance";
+import { walkingOptions } from "../../src/guidance";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
 import {
@@ -212,7 +213,15 @@ const localKey = "rota-v1";
 const pages = process.env.NEXT_PUBLIC_PAGES_PATH || "";
 function local() {
   try {
-    return JSON.parse(localStorage.getItem(localKey) || "[]") as Obstacle[];
+    const raw = JSON.parse(localStorage.getItem(localKey) || "[]");
+    return Array.isArray(raw)
+      ? raw.filter(
+          (o): o is Obstacle =>
+            typeof o?.type === "string" &&
+            validPoint(o.p) &&
+            (o.photo == null || typeof o.photo === "string"),
+        )
+      : [];
   } catch {
     return [];
   }
@@ -248,21 +257,10 @@ async function walkingRoutes(
   if (via && !res.ok && res.status !== 400)
     throw Object.assign(Error("Roteador indisponível"), { status: res.status });
   const data = await res.json();
-  if (via && ["NoRoute", "NoSegment"].includes(data.code)) return [];
-  if (!res.ok || !data.routes?.length) throw Error();
-  return data.routes.map(
-    (r: {
-      distance: number;
-      duration: number;
-      legs: { steps: Step[] }[];
-      geometry: { coordinates: Point[] };
-    }) => ({
-      m: Math.round(r.distance),
-      turns: turnsFromSteps(r.legs.flatMap((leg) => leg.steps)),
-      min: Math.max(1, Math.round(r.duration / 60)),
-      path: r.geometry.coordinates.map(([x, y]) => [y, x]),
-    }),
-  );
+  if (via && ["NoRoute", "NoSegment"].includes(data?.code)) return [];
+  const routes = walkingOptions(data?.routes);
+  if (!res.ok || !routes.length) throw Error();
+  return routes;
 }
 function findAlternatives(
   origin: Point,
@@ -370,6 +368,9 @@ export default function Page() {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const seq = useRef(0);
+  const calculation = useRef<AbortController | null>(null);
+  const reportRead = useRef(0);
+  useEffect(() => () => calculation.current?.abort(), []);
   const items = demo ? trial : reports;
   const [analysis, setAnalysis] = useState<{
     routes: Route[];
@@ -482,9 +483,9 @@ export default function Page() {
     if (hasRoutes) newSession((s) => s + 1);
   }
   async function request(resource: string, method = "GET", body?: unknown) {
+    if (!token || !account || active.current !== account) throw Error();
     if (hosted && !localAuth) {
-      if (!url || !key || !token || !account || active.current !== account)
-        throw Error();
+      if (!url || !key) throw Error();
       const response = await fetch(url + "/rest/v1/rpc/rota_community", {
         method: "POST",
         cache: "no-store",
@@ -508,14 +509,25 @@ export default function Page() {
         "Content-Type": "application/json",
       },
       body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) throw Error();
-    return res.json();
+    const data = await res.json();
+    if (active.current !== account) throw Error();
+    return data;
   }
   useEffect(() => {
     const sub = auth?.onAuthStateChange((_, s) => {
       const id = s?.user.id || "";
       if (active.current !== id) {
+        reportRead.current++;
+        if (calculation.current) {
+          calculation.current.abort();
+          calculation.current = null;
+          seq.current++;
+          setBusy(false);
+          say("A conta mudou. Calcule a rota novamente.");
+        }
         setConfirmEmail("");
         setReports([]);
         setPublish(false);
@@ -648,19 +660,24 @@ export default function Page() {
   }
   useEffect(() => {
     let live = true;
-    setReports([]);
+    const revision = ++reportRead.current;
     if (!token) setReports(local());
     else
       request("obstacles")
         .then((list) => {
-          if (live) setReports(list);
+          if (live && reportRead.current === revision) setReports(list);
         })
-        .catch(() => say("Não foi possível acessar seus registros."));
+        .catch(() => {
+          if (live && reportRead.current === revision)
+            say("Não foi possível acessar seus registros.");
+        });
     return () => {
       live = false;
     };
   }, [token]);
   function reset(example: boolean, origin: Point | null = null) {
+    calculation.current?.abort();
+    calculation.current = null;
     const keepDestination = origin && !demo ? points[1] : null;
     setCollapsed(false);
     setPrefs(false);
@@ -706,6 +723,7 @@ export default function Page() {
     );
   }
   function pick(p: Point) {
+    if (busy) return;
     if (adding) {
       setDraft(p);
       setCollapsed(false);
@@ -779,17 +797,16 @@ export default function Page() {
     );
   }
   async function calculate() {
-    if (invalid || loading || samePoint) return;
+    if (busy || invalid || loading || samePoint || !start || !end) return;
+    const controller = new AbortController();
+    calculation.current?.abort();
+    calculation.current = controller;
     newSession((s) => s + 1);
     const n = ++seq.current;
     setBusy(true);
     say("Calculando…");
     try {
-      const options = await walkingRoutes(
-        points[0]!,
-        points[1]!,
-        new AbortController().signal,
-      );
+      const options = await walkingRoutes(start, end, controller.signal);
       if (n !== seq.current) return;
       library.remember(points[0]!, points[1]!);
       setRoutes(options);
@@ -802,11 +819,12 @@ export default function Page() {
       if (n === seq.current)
         say("Não foi possível calcular. Confira a conexão e os pontos.");
     } finally {
+      if (calculation.current === controller) calculation.current = null;
       if (n === seq.current) setBusy(false);
     }
   }
   async function change(remove?: number) {
-    if (busy) return;
+    if (busy || (remove === undefined && (!draft || processing))) return;
     setBusy(true);
     const added = {
       type,
@@ -815,17 +833,33 @@ export default function Page() {
       shared: !!token && publish && !demo,
     };
     try {
-      let next =
+      let refreshFailed = false;
+      let next: Obstacle[] =
         remove === undefined
           ? [added, ...items]
           : items.filter((_, i) => i !== remove);
       if (demo) setTrial(next);
       else {
         if (token) {
-          if (remove === undefined) await request("obstacles", "POST", added);
-          else await request("obstacles/" + items[remove].id, "DELETE");
-          next = await request("obstacles");
+          if (remove === undefined) {
+            const result = await request("obstacles", "POST", added);
+            next[0] = {
+              ...added,
+              id: result.id,
+              mine: true,
+              confirmations: 0,
+              disputes: 0,
+            };
+          } else await request("obstacles/" + items[remove].id, "DELETE");
+          // A confirmed write must not be retried just because the list failed to reload.
+          try {
+            next = await request("obstacles");
+          } catch {
+            refreshFailed = true;
+          }
+          if (active.current !== account) return;
         } else localStorage.setItem(localKey, JSON.stringify(next));
+        reportRead.current++;
         setReports(next);
       }
       select(0);
@@ -834,12 +868,15 @@ export default function Page() {
       say(
         demo
           ? "Simulação atualizada. Nenhum registro real foi alterado."
-          : "Registros atualizados.",
+          : refreshFailed
+            ? "Alteração salva. Não foi possível atualizar os outros relatos."
+            : "Registros atualizados.",
       );
     } catch {
-      say(
-        "Falha ao atualizar os registros. Confira a conexão ou o armazenamento.",
-      );
+      if (active.current === account)
+        say(
+          "Falha ao atualizar os registros. Confira a conexão ou o armazenamento.",
+        );
     } finally {
       setBusy(false);
     }
@@ -907,7 +944,11 @@ export default function Page() {
         <div className="between">
           <h2>{demo ? "Demonstração" : "Planeje seu caminho"}</h2>
           {!demo && (
-            <button className="clear" onClick={() => reset(false)}>
+            <button
+              className="clear"
+              disabled={busy && !calculation.current}
+              onClick={() => reset(false)}
+            >
               Limpar
             </button>
           )}
@@ -1406,7 +1447,10 @@ export default function Page() {
           items={items}
           request={request}
           remove={change}
-          refresh={setReports}
+          refresh={(list) => {
+            reportRead.current++;
+            setReports(list);
+          }}
           busy={busy}
         />
         {auth && !demo && (
@@ -1421,11 +1465,20 @@ export default function Page() {
             )}
             {token ? (
               <button
+                disabled={pending || busy || saving}
                 onClick={async () => {
-                  const { error } = await auth.signOut({ scope: "local" });
-                  setNotice(
-                    error ? "Não foi possível sair." : "Você saiu da conta.",
-                  );
+                  setPending(true);
+                  try {
+                    const { error } = await auth.signOut({ scope: "local" });
+                    if (error) throw error;
+                    setNotice("Você saiu da conta.");
+                  } catch {
+                    setNotice(
+                      "Não foi possível sair. Confira a conexão e tente novamente.",
+                    );
+                  } finally {
+                    setPending(false);
+                  }
                 }}
               >
                 Sair

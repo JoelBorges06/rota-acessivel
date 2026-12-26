@@ -73,6 +73,15 @@ async function test() {
         body: JSON.stringify(body),
       });
     const photo = "data:image/jpeg;base64,/9j/2Q==";
+    assert.equal(
+      (
+        await call(otherToken, "obstacles", "POST", {
+          type: "Tipo desconhecido",
+          p: [-13, -38.5],
+        })
+      ).status,
+      400,
+    );
     const create = async (shared) => {
       const res = await call(otherToken, "obstacles", "POST", {
         type: "Escada",

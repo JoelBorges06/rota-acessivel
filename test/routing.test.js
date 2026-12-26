@@ -247,6 +247,55 @@ const {
   guidancePlan,
   guidanceUpdate,
 } = require("../src/guidance");
+test("Resposta parcial do roteador preserva só os percursos válidos", () => {
+  const { walkingOptions } = require("../src/guidance");
+  const valid = {
+    distance: 220,
+    duration: 80,
+    geometry: {
+      coordinates: [
+        [-38, -13],
+        [-38, -13.002],
+      ],
+    },
+    legs: [{ steps: [{ distance: 220, maneuver: { type: "depart" } }] }],
+  };
+  const candidates = walkingOptions([
+    null,
+    {
+      ...valid,
+      geometry: {
+        coordinates: [
+          [0, 0],
+          [1, 92],
+        ],
+      },
+    },
+    { ...valid, legs: [{}] },
+    {
+      ...valid,
+      geometry: {
+        coordinates: [
+          [1, 1],
+          [1, 1],
+        ],
+      },
+    },
+    valid,
+  ]);
+  assert.deepEqual(candidates, [
+    {
+      m: 220,
+      min: 1,
+      turns: [],
+      path: [
+        [-13, -38],
+        [-13.002, -38],
+      ],
+    },
+  ]);
+  assert.deepEqual(walkingOptions({}), []);
+});
 test("Painel mostra a rua de destino da manobra se o roteador informar o nome", () => {
   const turns = turnsFromSteps([
     { distance: 50, maneuver: { type: "depart" } },
