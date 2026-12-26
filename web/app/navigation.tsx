@@ -7,6 +7,7 @@ import ml from "maplibre-gl";
 import { mobileBridge, type MobileUpdate } from "./mobile-navigation";
 import {
   track,
+  routeBearing,
   navigationProgress,
   deviationMonitor,
   offRoute,
@@ -304,7 +305,7 @@ export default function Navigation({
     dot.className = "live-position";
     dot.setAttribute("role", "img");
     dot.setAttribute("aria-label", "Sua posição atual");
-    marker.current = new ml.Marker({ element: dot });
+    marker.current = new ml.Marker({ element: dot, rotationAlignment: "map" });
     return () => {
       marker.current?.remove();
       marker.current = null;
@@ -317,6 +318,18 @@ export default function Navigation({
     }
     const [lat, lon] = fix.position;
     const pin = marker.current!;
+    const bearing =
+      fix.path === path ? routeBearing(path, fix.progress, fix.accuracy) : null;
+    const element = pin.getElement();
+    element.classList.toggle("directional", bearing !== null);
+    element.classList.toggle("eco", eco);
+    element.setAttribute(
+      "aria-label",
+      bearing === null
+        ? "Sua posição atual"
+        : "Sua posição atual e sentido da rota",
+    );
+    pin.setRotation(bearing ?? 0);
     pin.setLngLat([lon, lat]);
     if (!pin.getElement().isConnected) pin.addTo(map);
     if (follow)
@@ -325,7 +338,7 @@ export default function Navigation({
         zoom: Math.max(16, map.getZoom()),
         duration: 350,
       });
-  }, [map, active, fix, follow]);
+  }, [map, active, fix, follow, path, eco]);
 
   function start() {
     if (

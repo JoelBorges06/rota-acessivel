@@ -103,6 +103,23 @@
     };
   }
 
+  // Follow the matched route, even when the GPS has no compass heading.
+  function routeBearing(path, fix, accuracy) {
+    if (!(accuracy <= 30 && fix.nearest <= 25 && fix.remaining > 5))
+      return null;
+    let left = fix.remaining;
+    for (let i = path.length - 1; i > 0; i--) {
+      const a = path[i - 1],
+        b = path[i];
+      left -= project(a, a, b).length;
+      if (left <= 0.01) {
+        const east = (b[1] - a[1]) * Math.cos(a[0] * radians);
+        return (Math.atan2(east, b[0] - a[0]) / radians + 360) % 360;
+      }
+    }
+    return null;
+  }
+
   function navigationProgress(path, point, accuracy, fix = track(path, point)) {
     const { nearest, remaining, direct } = fix;
     if (accuracy > 50) return "Localização imprecisa";
@@ -294,6 +311,7 @@
   const api = {
     locate,
     track,
+    routeBearing,
     offRoute,
     deviationMonitor,
     navigationProgress,

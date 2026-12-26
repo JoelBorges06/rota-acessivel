@@ -4,6 +4,18 @@ const { detours } = require("../src/detours");
 const { track, navigationProgress, samples } = require("../src/routing");
 const a0 = [-13, -38.5],
   b0 = [-13.002, -38.5];
+test("Indicador acompanha a curva e omite o sentido sem referência confiável", () => {
+  const { routeBearing } = require("../src/routing");
+  const east = [-13.002, -38.498];
+  const path = [a0, b0, b0, east];
+  const angle = (p, accuracy = 5) =>
+    routeBearing(path, track(path, p), accuracy);
+  assert.equal(angle(a0), 180);
+  assert.equal(angle(b0), 90);
+  assert.equal(angle(east), null);
+  assert.equal(angle(a0, 80), null);
+  assert.equal(angle([-13.001, -38.502]), null);
+});
 test("Fim da via a 100 m do destino não anuncia chegada", () => {
   const path = [a0, b0],
     fix = track(path, b0, [-13.0029, -38.5]),
