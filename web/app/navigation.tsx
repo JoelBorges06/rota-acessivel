@@ -442,7 +442,10 @@ export default function Navigation({
         bearing: bearing ?? map.getBearing(),
         zoom: Math.max(17, map.getZoom()),
         pitch: eco ? 0 : 42,
-        offset: [0, Math.max(0, (map.getContainer().clientHeight - 470) * 0.3)],
+        offset: [
+          0,
+          Math.max(0, (map.getContainer().clientHeight - 530) * 0.27),
+        ],
         duration: 350,
       });
   }, [map, active, fix, follow, path, eco, simulation]);
@@ -500,10 +503,6 @@ export default function Navigation({
   const progress = fix?.path === path ? fix.progress : null;
   const reliable =
     progress && fix && fix.accuracy <= 30 && progress.nearest <= 25;
-  const next = reliable
-    ? route.turns?.find((t) => t.at >= progress.at - 4)
-    : null;
-  const gap = next && progress ? Math.max(0, next.at - progress.at) : null;
   const remaining = reliable ? progress.remaining : null;
   const arrived =
     reliable &&
@@ -511,8 +510,16 @@ export default function Navigation({
     progress.direct <= 12 &&
     fix.accuracy <= 15 &&
     progress.nearest <= 12;
+  const next =
+    reliable && !arrived
+      ? route.turns?.find((t) => t.at >= progress.at - 4)
+      : null;
+  const gap = next && progress ? Math.max(0, next.at - progress.at) : null;
   const eta =
     remaining === null ? null : arrived ? 0 : minutes(remaining, speed);
+  const seconds = Math.ceil(
+    (Math.max(0, total - meters) * 3.6) / (speed * rate),
+  );
   const distance = (m: number) =>
     m >= 1000
       ? (m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km"
@@ -557,6 +564,7 @@ export default function Navigation({
           aria-describedby="access-report"
           onClick={start}
         >
+          <Icon name="route" />
           {checking ? "Verificando rota…" : "Iniciar navegação"}
         </button>
       )}
@@ -596,7 +604,11 @@ export default function Navigation({
                       ? "Agora"
                       : distance(gap)}
                 </strong>
-                {gap !== null && <div>{instruction}</div>}
+                {gap !== null && (
+                  <div aria-live={voice && !audioError ? "off" : "polite"}>
+                    {instruction}
+                  </div>
+                )}
                 {next?.street && <small>{next.street}</small>}
               </div>
             </div>
@@ -606,7 +618,8 @@ export default function Navigation({
                 className="drive-warning"
                 aria-live={voice && !audioError ? "off" : "polite"}
               >
-                {caption}
+                <Icon name="info" />
+                <span>{caption}</span>
               </div>
             )}
             {audioError && voice && (
@@ -615,11 +628,92 @@ export default function Navigation({
               </div>
             )}
           </div>
+          {!follow && fix && (
+            <button
+              onClick={() => setFollow(true)}
+              aria-label="Recentrar"
+              title="Recentrar"
+              className="recenter"
+            >
+              <Icon name="gps" />
+            </button>
+          )}
           <div className="drive-bottom">
+            <div className="drive-summary">
+              <div>
+                <strong>
+                  {eta === null
+                    ? "Rota Acessível"
+                    : arrived
+                      ? "Chegada"
+                      : eta + " min"}
+                </strong>
+                {remaining !== null && !arrived && (
+                  <span className="remaining">{distance(remaining)}</span>
+                )}
+                {simulation ? (
+                  <small>
+                    {ended
+                      ? "Fim do percurso"
+                      : `Simulação restante · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
+                  </small>
+                ) : eta !== null && !arrived ? (
+                  <small>
+                    Chegada prevista às{" "}
+                    {new Date(Date.now() + eta * 60000).toLocaleTimeString(
+                      "pt-BR",
+                      { hour: "2-digit", minute: "2-digit" },
+                    )}
+                  </small>
+                ) : null}
+              </div>
+              <button
+                onClick={finish}
+                aria-label={
+                  simulation ? "Encerrar simulação" : "Encerrar navegação"
+                }
+              >
+                Encerrar
+              </button>
+            </div>
+            {simulation && (
+              <input
+                type="range"
+                aria-label="Progresso da simulação"
+                min={0}
+                max={total}
+                step="any"
+                value={Math.min(meters, total)}
+                aria-valuetext={distance(meters) + " de " + distance(total)}
+                onChange={(e) => seek(Number(e.target.value))}
+              />
+            )}
+
+            {!simulation && (
+              <div className="trip-progress">
+                {reliable && progress.total > 0 && (
+                  <progress
+                    aria-label="Progresso do trajeto"
+                    value={arrived ? progress.total : progress.at}
+                    max={progress.total}
+                  />
+                )}
+                {fix && (
+                  <small>
+                    GPS {quality(fix.accuracy)} · ±{Math.ceil(fix.accuracy)} m
+                    {background !== null &&
+                      (background
+                        ? " · Funciona com tela bloqueada"
+                        : " · Mantenha a tela aberta")}
+                  </small>
+                )}
+              </div>
+            )}
             <div className="drive-tools">
               {simulation && (
                 <>
                   <button
+                    className="playback-button"
                     onClick={() => {
                       if (ended) {
                         seek(0);
@@ -633,24 +727,23 @@ export default function Navigation({
                     <Icon name={ended ? "repeat" : paused ? "play" : "pause"} />
                     {ended ? "Reiniciar" : paused ? "Retomar" : "Pausar"}
                   </button>
-                  <button
-                    aria-label={
-                      "Velocidade da simulação: " +
-                      rate +
-                      " vezes. Alterar velocidade"
-                    }
-                    onClick={() =>
-                      setRate(
-                        rate === 1 ? 4 : rate === 4 ? 10 : rate === 10 ? 20 : 1,
-                      )
-                    }
+                  <select
+                    aria-label="Velocidade da simulação"
+                    value={rate}
+                    onChange={(e) => setRate(Number(e.target.value))}
                   >
-                    {rate}×
-                  </button>
+                    {[1, 4, 10, 20].map((n) => (
+                      <option key={n} value={n}>
+                        {n}×
+                      </option>
+                    ))}
+                  </select>
                 </>
               )}
               <button
-                aria-label="Orientações por voz"
+                aria-label={
+                  voice ? "Silenciar orientações por voz" : "Ativar voz"
+                }
                 title={voice ? "Silenciar" : "Ativar voz"}
                 aria-pressed={voice}
                 onClick={() => {
@@ -663,89 +756,29 @@ export default function Navigation({
                 }}
               >
                 <Icon name={voice ? "sound" : "quiet"} />
+                {!simulation && (voice ? "Silenciar" : "Ativar voz")}
               </button>
-              {last && (
-                <button
-                  aria-label="Repetir orientação"
-                  title="Repetir orientação"
-                  disabled={!voice}
-                  onClick={() => {
-                    setCaption(last);
-                    if (nativeId.current)
-                      mobileBridge()?.postMessage(
-                        JSON.stringify({
-                          type: "repeat",
-                          id: nativeId.current,
-                        }),
-                      );
-                    else {
-                      silence();
-                      speak(last);
-                    }
-                  }}
-                >
-                  <Icon name="repeat" />
-                </button>
-              )}
-              {!follow && (
-                <button onClick={() => setFollow(true)}>
-                  <Icon name="gps" />
-                  Recentrar
-                </button>
-              )}
-            </div>
-            <div className="drive-summary">
-              <div>
-                <strong>
-                  {eta === null ? "Rota Acessível" : eta + " min"}
-                </strong>
-                {simulation && remaining !== null && (
-                  <div>{distance(remaining)} restantes</div>
-                )}
-                {!simulation && remaining !== null && eta !== null && (
-                  <div>
-                    {distance(remaining)}{" "}
-                    <span>
-                      Chegada ≈{" "}
-                      {new Date(Date.now() + eta * 60000).toLocaleTimeString(
-                        "pt-BR",
-                        { hour: "2-digit", minute: "2-digit" },
-                      )}
-                    </span>
-                  </div>
-                )}
-                {fix && !simulation && (
-                  <small>
-                    GPS · {quality(fix.accuracy)} · {Math.ceil(fix.accuracy)} m
-                  </small>
-                )}
-                {background !== null && (
-                  <small>
-                    {background
-                      ? "GPS ativo com tela bloqueada"
-                      : "GPS apenas em tela aberta"}
-                  </small>
-                )}
-              </div>
-              {simulation && (
-                <input
-                  type="range"
-                  aria-label="Progresso da simulação"
-                  min={0}
-                  max={total}
-                  step="any"
-                  value={Math.min(meters, total)}
-                  aria-valuetext={distance(meters) + " de " + distance(total)}
-                  onChange={(e) => seek(Number(e.target.value))}
-                />
-              )}
+
               <button
-                onClick={finish}
-                aria-label={
-                  simulation ? "Encerrar simulação" : "Encerrar navegação"
-                }
+                aria-label="Repetir orientação"
+                title="Repetir orientação"
+                disabled={!voice || !last}
+                onClick={() => {
+                  setCaption(last);
+                  if (nativeId.current)
+                    mobileBridge()?.postMessage(
+                      JSON.stringify({
+                        type: "repeat",
+                        id: nativeId.current,
+                      }),
+                    );
+                  else {
+                    silence();
+                    speak(last);
+                  }
+                }}
               >
-                Encerrar
+                <Icon name="repeat" />
               </button>
             </div>
           </div>
