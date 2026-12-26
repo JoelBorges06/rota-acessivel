@@ -9,6 +9,7 @@ import ml from "maplibre-gl";
 import { mobileBridge, type MobileUpdate } from "./mobile-navigation";
 import {
   track,
+  playback,
   navigationBearing,
   navigationProgress,
   deviationMonitor,
@@ -53,14 +54,37 @@ export default function Navigation({
   const [background, setBackground] = useState<boolean | null>(null);
   const [caption, setCaption] = useState("");
   const [audioError, setAudioError] = useState(false);
+  const [simulation, setSimulation] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [rate, setRate] = useState(4);
+  const [meters, setMeters] = useState(0);
+  const sample = useMemo(
+    () => (simulation ? playback(path, destination) : null),
+    [simulation, path, destination],
+  );
+  function previewVoice(text: string) {
+    const bridge = mobileBridge();
+    if (
+      !simulation ||
+      !bridge ||
+      !(window as Window & { rotaPreviewVoice?: boolean }).rotaPreviewVoice
+    )
+      return false;
+    bridge.postMessage(
+      JSON.stringify({ type: "preview-voice", id: "preview", text }),
+    );
+    return true;
+  }
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   function silence() {
+    if (previewVoice("")) return;
     if (!utterance.current) return;
     utterance.current = null;
     window.speechSynthesis?.cancel();
   }
   function speak(text: string) {
-    if (mobileBridge()) return;
+    if (simulation ? previewVoice(text) : mobileBridge()) return;
+    if (simulation) silence();
     // Queue advance notices. Immediate turns and arrival supersede old prompts.
     if (text.includes("Agora,") || text.includes("chegou ao destino"))
       silence();
@@ -98,7 +122,42 @@ export default function Navigation({
       following.current = false;
     };
   }, [active, following, map]);
-  const [fix, setFix] = useState<Fix | null>(null);
+  const [realFix, setFix] = useState<Fix | null>(null);
+  const fix = useMemo(
+    () => (sample ? { ...sample(meters), path, accuracy: 0 } : realFix),
+    [sample, meters, path, realFix],
+  );
+  const total = sample && fix ? fix.progress.total : 0;
+  const ended = simulation && meters >= total;
+  function seek(value: number) {
+    silence();
+    spoken.current.clear();
+    setCaption("");
+    remember("");
+    setMeters(value);
+    setFollow(true);
+  }
+  useEffect(() => {
+    if (!simulation || paused || ended) return;
+    let lastTime = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const elapsed = Math.min(1000, now - lastTime);
+      lastTime = now;
+      setMeters((m) => Math.min(total, m + (elapsed * speed * rate) / 3600));
+    }, 400);
+    const hide = () => {
+      if (document.hidden) {
+        setPaused(true);
+        silence();
+      }
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [simulation, paused, ended, total, speed, rate]);
   const [follow, setFollow] = useState(true);
   const [notice, setNotice] = useState("");
   const marker = useRef<ml.Marker | null>(null);
@@ -110,7 +169,7 @@ export default function Navigation({
   }, [active, path]);
   useEffect(() => {
     if (!active) return;
-    if (mobileBridge()) return;
+    if (simulation ? paused : mobileBridge()) return;
     if (!fix || fix.path !== path) {
       setCaption("");
       return;
@@ -133,7 +192,7 @@ export default function Navigation({
       remember(text);
       if (voice) speak(text);
     }
-  }, [active, fix, path, events, voice]);
+  }, [active, fix, path, events, voice, simulation, paused]);
   useEffect(() => {
     if (!caption) return;
     const timer = window.setTimeout(() => setCaption(""), 9000);
@@ -149,6 +208,13 @@ export default function Navigation({
       if (event.originalEvent) pause();
     };
     map.on("rotatestart", manualRotation);
+    if (simulation) {
+      map.on("dragstart", pause);
+      return () => {
+        map.off("dragstart", pause);
+        map.off("rotatestart", manualRotation);
+      };
+    }
     const check = deviationMonitor();
     let pending: AbortController | undefined;
     function cancel() {
@@ -310,7 +376,7 @@ export default function Navigation({
       map.off("rotatestart", manualRotation);
       window.removeEventListener("pagehide", stop);
     };
-  }, [active, map]);
+  }, [active, map, simulation]);
   useEffect(() => {
     if (active && nativeId.current)
       mobileBridge()?.postMessage(
@@ -354,9 +420,11 @@ export default function Navigation({
     element.classList.toggle("eco", eco);
     element.setAttribute(
       "aria-label",
-      bearing === null
-        ? "Sua posição atual"
-        : "Sua posição atual e direção de navegação",
+      simulation
+        ? "Posição simulada"
+        : bearing === null
+          ? "Sua posição atual"
+          : "Sua posição atual e direção de navegação",
     );
     pin.setRotationAlignment(follow ? "viewport" : "map");
     pin.setRotation(follow ? 0 : (bearing ?? 0));
@@ -371,7 +439,21 @@ export default function Navigation({
         offset: [0, Math.max(0, (map.getContainer().clientHeight - 470) * 0.3)],
         duration: 350,
       });
-  }, [map, active, fix, follow, path, eco]);
+  }, [map, active, fix, follow, path, eco, simulation]);
+
+  function simulate() {
+    setFix(null);
+    setMeters(0);
+    setRate(4);
+    setPaused(false);
+    setAudioError(false);
+    setBackground(null);
+    setNotice("");
+    setRouting("");
+    setFollow(true);
+    setSimulation(true);
+    setActive(true);
+  }
 
   function start() {
     if (
@@ -391,6 +473,7 @@ export default function Navigation({
   }
   function finish() {
     setActive(false);
+    setSimulation(false);
     setFix(null);
   }
   const wasActive = useRef(false);
@@ -472,9 +555,29 @@ export default function Navigation({
         </button>
       )}
       {!active && notice && <div role="status">{notice}</div>}
+      {!active && (
+        <button
+          className="simulate-start"
+          disabled={checking || path.length < 2}
+          onClick={simulate}
+        >
+          <Icon name="play" />
+          Simular navegação
+        </button>
+      )}
       {active && (
         <>
           <div className="drive-top">
+            {simulation && (
+              <div className="simulation-label" role="status">
+                {ended
+                  ? "Simulação concluída"
+                  : paused
+                    ? "Simulação pausada"
+                    : "Simulação"}{" "}
+                · sem GPS
+              </div>
+            )}
             <div className="maneuver">
               <span className="direction">
                 <Icon name={symbol} />
@@ -508,6 +611,38 @@ export default function Navigation({
           </div>
           <div className="drive-bottom">
             <div className="drive-tools">
+              {simulation && (
+                <>
+                  <button
+                    onClick={() => {
+                      if (ended) {
+                        seek(0);
+                        setPaused(false);
+                        return;
+                      }
+                      if (!paused) silence();
+                      setPaused(!paused);
+                    }}
+                  >
+                    <Icon name={ended ? "repeat" : paused ? "play" : "pause"} />
+                    {ended ? "Reiniciar" : paused ? "Retomar" : "Pausar"}
+                  </button>
+                  <button
+                    aria-label={
+                      "Velocidade da simulação: " +
+                      rate +
+                      " vezes. Alterar velocidade"
+                    }
+                    onClick={() =>
+                      setRate(
+                        rate === 1 ? 4 : rate === 4 ? 10 : rate === 10 ? 20 : 1,
+                      )
+                    }
+                  >
+                    {rate}×
+                  </button>
+                </>
+              )}
               <button
                 aria-label="Orientações por voz"
                 title={voice ? "Silenciar" : "Ativar voz"}
@@ -558,7 +693,10 @@ export default function Navigation({
                 <strong>
                   {eta === null ? "Rota Acessível" : eta + " min"}
                 </strong>
-                {remaining !== null && eta !== null && (
+                {simulation && remaining !== null && (
+                  <div>{distance(remaining)} restantes</div>
+                )}
+                {!simulation && remaining !== null && eta !== null && (
                   <div>
                     {distance(remaining)}{" "}
                     <span>
@@ -570,7 +708,7 @@ export default function Navigation({
                     </span>
                   </div>
                 )}
-                {fix && (
+                {fix && !simulation && (
                   <small>
                     GPS · {quality(fix.accuracy)} · {Math.ceil(fix.accuracy)} m
                   </small>
@@ -583,7 +721,24 @@ export default function Navigation({
                   </small>
                 )}
               </div>
-              <button onClick={finish} aria-label="Encerrar navegação">
+              {simulation && (
+                <input
+                  type="range"
+                  aria-label="Progresso da simulação"
+                  min={0}
+                  max={total}
+                  step="any"
+                  value={Math.min(meters, total)}
+                  aria-valuetext={distance(meters) + " de " + distance(total)}
+                  onChange={(e) => seek(Number(e.target.value))}
+                />
+              )}
+              <button
+                onClick={finish}
+                aria-label={
+                  simulation ? "Encerrar simulação" : "Encerrar navegação"
+                }
+              >
                 Encerrar
               </button>
             </div>

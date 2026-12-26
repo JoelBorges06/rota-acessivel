@@ -89,6 +89,39 @@
     return { nearest, remaining, total, at: total - remaining };
   }
 
+  // Sample by distance along the route, not nearest point: a loop can visit
+  // the same coordinates twice with different remaining distances.
+  function playback(path, destination = path.at(-1)) {
+    const distances = [0];
+    for (let i = 1; i < path.length; i++)
+      distances.push(
+        distances[i - 1] + project(path[i - 1], path[i - 1], path[i]).length,
+      );
+    const total = distances.at(-1);
+    return (meters) => {
+      const at = Math.min(total, Math.max(0, meters));
+      let lo = 0,
+        hi = path.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (distances[mid] <= at) lo = mid;
+        else hi = mid;
+      }
+      const a = path[lo],
+        b = path[hi];
+      const t = (at - distances[lo]) / (distances[hi] - distances[lo] || 1);
+      const position = at === total ? b : a.map((v, i) => v + (b[i] - v) * t);
+      const progress = {
+        at,
+        total,
+        remaining: total - at,
+        nearest: 0,
+        direct: distanceToSegment(position, destination, destination),
+      };
+      return { position, progress, bearing: routeBearing(path, progress, 0) };
+    };
+  }
+
   function track(path, point, destination = path.at(-1), previous) {
     return {
       ...locate(
@@ -330,6 +363,7 @@
   const api = {
     locate,
     track,
+    playback,
     routeBearing,
     navigationBearing,
     offRoute,

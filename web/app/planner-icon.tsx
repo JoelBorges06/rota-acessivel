@@ -1,4 +1,6 @@
 const icons = {
+  play: "M6 3v18l14-9z",
+  pause: "M7 4v16M17 4v16",
   sound: "M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8M19 5q7 7 0 14",
   repeat: "M4 10a8 8 0 1 1 1 7M4 4v6h6",
   straight: "M12 21V3m-7 7 7-7 7 7",

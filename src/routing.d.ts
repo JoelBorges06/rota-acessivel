@@ -1,4 +1,12 @@
 export type Point = [number, number];
+export function playback(
+  path: Point[],
+  destination?: Point,
+): (meters: number) => {
+  position: Point;
+  progress: ReturnType<typeof track>;
+  bearing: number | null;
+};
 export function locate(
   path: Point[],
   point: Point,

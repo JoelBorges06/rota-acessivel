@@ -232,6 +232,12 @@ function device(allowed = true) {
   return {
     spoken,
     messages,
+    preview: async (text) => {
+      api.command(
+        JSON.stringify({ type: "preview-voice", id: "preview", text }),
+      );
+      await flush();
+    },
     command,
     status: () => [registered, foreground, !!saved],
     change: (s) => {
@@ -257,6 +263,16 @@ function device(allowed = true) {
       }),
   };
 }
+test("Simulação fala sem iniciar GPS ou interferir na navegação real", async () => {
+  const d = device();
+  await d.preview("Vire à esquerda");
+  assert.deepEqual(d.spoken, ["Vire à esquerda"]);
+  assert.deepEqual(d.status(), [false, false, false]);
+  await d.command("start");
+  const n = d.spoken.length;
+  await d.preview("Teste");
+  assert.equal(d.spoken.length, n);
+});
 test("Android repete a última instrução apenas na sessão ativa com voz", async () => {
   const d = device();
   await d.command("start");

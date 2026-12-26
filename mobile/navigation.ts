@@ -272,13 +272,24 @@ export function connect(listener: Send) {
   };
 }
 export function command(raw: string) {
-  let msg: Plan & { type: string };
+  let msg: Plan & { type: string; text?: string };
   try {
     msg = JSON.parse(raw);
   } catch {
     return;
   }
   if (!msg?.id || typeof msg.id !== "string") return;
+  if (msg.type === "preview-voice") {
+    if (requested || enabled || session || typeof msg.text !== "string") return;
+    const text = msg.text.slice(0, 500);
+    queue(async () => {
+      if (requested || enabled || session) return;
+      await Speech.stop().catch(() => {});
+      if (text && AppState.currentState === "active")
+        Speech.speak(text, { language: "pt-BR" });
+    });
+    return;
+  }
   if (
     msg.type === "repeat" &&
     session?.id === msg.id &&

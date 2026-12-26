@@ -4,6 +4,23 @@ const { detours } = require("../src/detours");
 const { track, navigationProgress, samples } = require("../src/routing");
 const a0 = [-13, -38.5],
   b0 = [-13.002, -38.5];
+test("Simulação interpola a rota, preserva voltas e termina no ponto final", () => {
+  const { playback } = require("../src/routing");
+  const sample = playback([a0, a0, b0, a0]);
+  const { total } = sample(0).progress;
+  assert.equal(sample(-2).progress.at, 0);
+  assert.equal(sample(total / 4).bearing, 180);
+  assert.equal(sample((total * 3) / 4).bearing, 0);
+  for (const fraction of [0.25, 0.75]) {
+    const [lat, lon] = sample(total * fraction).position;
+    assert.ok(Math.abs(lat + 13.001) < 1e-10);
+    assert.equal(lon, -38.5);
+  }
+  assert.equal(sample(total + 3).progress.remaining, 0);
+  assert.deepEqual(sample(total).position, a0);
+  assert.equal(sample(total).bearing, null);
+  assert.equal(playback([a0, a0])(0).progress.total, 0);
+});
 test("Câmera segue o GPS, estabiliza ao parar e usa a rota sem rumo disponível", () => {
   const { navigationBearing } = require("../src/routing");
   const path = [a0, b0],
