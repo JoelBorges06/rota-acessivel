@@ -1,3 +1,4 @@
+import { report } from "./diagnostics";
 import { GpsSettings, useGpsCheck } from "./gps-check";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "../../src/routing";
@@ -394,6 +395,7 @@ export default function Address({
     } catch {
       if (n !== seq.current) return;
       searching.current = false;
+      report("address");
       setMessage("Busca indisponível. Tente novamente ou marque no mapa.");
     } finally {
       window.clearTimeout(timeout);

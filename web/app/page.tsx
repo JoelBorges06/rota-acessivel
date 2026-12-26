@@ -1,4 +1,5 @@
 "use client";
+import { report as diagnostic } from "./diagnostics";
 import {
   Trips,
   Pace,
@@ -342,7 +343,10 @@ export default function Page() {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setAnalysis({ routes });
+        if (!controller.signal.aborted) {
+          diagnostic("terrain");
+          setAnalysis({ routes });
+        }
       });
     return () => controller.abort();
   }, [routes, attempt, settled]);
@@ -771,6 +775,7 @@ export default function Page() {
         results.current?.scrollIntoView({ block: "start" }),
       );
     } catch {
+      if (n === seq.current) diagnostic("route");
       if (n === seq.current)
         say("Não foi possível calcular. Confira a conexão e os pontos.");
     } finally {

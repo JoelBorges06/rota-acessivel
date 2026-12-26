@@ -623,6 +623,9 @@ export default function Regions({
               <Icon name="down" />
             </summary>
             <p>
+              <strong>Diagnóstico.</strong> Em caso de falha, enviamos à Vercel a categoria do erro e a plataforma, sem incluir endereços, coordenadas ou dados da conta. A hospedagem pode registrar metadados de conexão.
+            </p>
+            <p>
               <strong>Endereços.</strong> A partir de 3 caracteres, a busca
               envia o texto ao Photon com uma localização aproximada da região
               ou do GPS, quando disponível.

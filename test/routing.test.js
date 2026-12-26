@@ -819,3 +819,22 @@ test("Confiança mede evidência e não ausência de obstáculos", () => {
   o.disputes = 1;
   assert.equal(confidence(result, true, false).level, "Baixa");
 });
+test("Diagnóstico rejeita campos livres e limita repetições", (t) => {
+  const handler = require("../api/diagnostics");
+  const log = t.mock.method(console, "error", () => {});
+  const send = (body) =>
+    handler(
+      {
+        headers: { origin: "https://rotaacessivel.vercel.app" },
+        method: "POST",
+        body,
+      },
+      { status: (n) => ({ end: () => n }) },
+    );
+  const entry = { code: "route", platform: "android" };
+  assert.equal(send({ ...entry, address: "local" }), 400);
+  assert.equal(send({ ...entry, code: "texto livre" }), 400);
+  assert.equal(send(entry), 204);
+  assert.equal(send(entry), 204);
+  assert.equal(log.mock.callCount(), 1);
+});

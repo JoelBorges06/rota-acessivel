@@ -1,3 +1,4 @@
+import Diagnostics from "./diagnostics";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles.css";
 import Opening from "./opening";
@@ -18,6 +19,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <html lang="pt-BR">
       {/* Extensões podem adicionar atributos como cz-shortcut-listen antes da hidratação. */}
       <body suppressHydrationWarning>
+        <Diagnostics />
         <Opening />
         {children}
       </body>

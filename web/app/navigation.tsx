@@ -1,3 +1,4 @@
+import { report } from "./diagnostics";
 import { useSpeech } from "./voice";
 import { minutes, quality } from "./trips";
 import Icon from "./planner-icon";
@@ -279,8 +280,10 @@ export default function Navigation({
           if (live && !request.signal.aborted) setRouting("Rota atualizada.");
         })
         .catch(() => {
-          if (live && !request.signal.aborted)
+          if (live && !request.signal.aborted) {
+            report("route");
             setRouting("Falha no recálculo. Mantivemos a rota anterior.");
+          }
         })
         .finally(() => {
           if (pending === request) pending = undefined;
@@ -316,6 +319,7 @@ export default function Navigation({
           setBackground(data.status === "ready");
           setNotice("Aguardando localização…");
         } else if (data.status === "audio") {
+          report("audio");
           setAudioError(true);
         } else if (data.position && data.accuracy !== undefined) {
           update(data.position, data.accuracy, data, data.remaining);

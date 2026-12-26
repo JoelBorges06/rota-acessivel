@@ -1,3 +1,4 @@
+import { report } from "./diagnostics";
 import { useEffect, useState, useRef } from "react";
 import { mobileBridge } from "./mobile-navigation";
 const key = "rota:voice";
@@ -68,12 +69,14 @@ export function useSpeech(simulation: boolean) {
       audio.onerror = () => {
         if (utterance.current === audio) {
           utterance.current = null;
+          report("audio");
           setAudioError(true);
         }
       };
       window.speechSynthesis.speak(audio);
     } catch {
       utterance.current = null;
+      report("audio");
       setAudioError(true);
     }
   }
