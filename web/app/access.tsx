@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import type { Result } from "../../src/routing";
-import { unreported } from "../../src/coverage";
+import { unreported, confidence } from "../../src/coverage";
 import Icon from "./planner-icon";
 import { outside } from "./picker";
 import { showDialog } from "./dialog";
@@ -86,6 +86,10 @@ export function Assessment({
     () => unreported(route.path, alerts),
     [route.path, alerts],
   );
+  const info = useMemo(
+    () => confidence(result, settled, gap),
+    [result, settled, gap],
+  );
   const status = priority.length
     ? "Barreira prioritária"
     : !settled
@@ -102,7 +106,7 @@ export function Assessment({
     >
       <h3>
         <Icon name="shield" />
-        Acessibilidade do trajeto
+        Acessibilidade estimada
       </h3>
       <div id="access-report" role="status">
         <strong>{status}</strong>
@@ -129,6 +133,23 @@ export function Assessment({
           </p>
         )}
       </div>
+      <details>
+        <summary>Confiança nos dados · {info.level}</summary>
+        <p>
+          {info.confirmed} de {alerts.length} relatos com confirmação
+          comunitária sem contestação. Relatos contestados · {info.disputed}.
+        </p>
+        {gap && (
+          <p>Há uma distância entre os pontos escolhidos e a rota calculada.</p>
+        )}
+        <p>
+          Sem relevo completo, com lacunas nas pontas, contestações ou sem
+          relatos confirmados, a confiança é baixa. Nos demais casos é moderada.
+          Só é alta quando todos os relatos têm ao menos duas confirmações e
+          cobrem o percurso a até 25 m.
+        </p>
+        <p>Mesmo com confiança alta, uma barreira pode impedir a passagem.</p>
+      </details>
       {missing.length > 0 && (
         <details>
           <summary>Trechos sem relatos próximos ({missing.length})</summary>

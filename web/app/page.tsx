@@ -20,7 +20,7 @@ import Regions from "./regions";
 import { brazil, type Area } from "./location";
 import { VoiceControls } from "./voice";
 import { measure } from "./elevation";
-import { detours, needsDetour, type SearchResult } from "../../src/detours";
+import { needsDetour, type SearchResult } from "../../src/detours";
 import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
@@ -29,7 +29,7 @@ import "./dark.css";
 import "./tools.css";
 import Picker from "./picker";
 import Address, { selectedPoint, selectedGps } from "./address";
-import { walkingOptions } from "../../src/guidance";
+import { walkingRoutes, findAlternatives } from "./route-service";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AuthClient, createClient } from "@supabase/supabase-js";
 import {
@@ -226,58 +226,6 @@ function local() {
   } catch {
     return [];
   }
-}
-let nextRequest = 0;
-async function walkingRoutes(
-  origin: Point,
-  destination: Point,
-  signal: AbortSignal,
-  via?: Point,
-): Promise<Route[]> {
-  // Space requests to the public pedestrian router, including recalculations.
-  while (nextRequest > Date.now()) {
-    await new Promise((resolve) =>
-      setTimeout(resolve, nextRequest - Date.now()),
-    );
-    signal.throwIfAborted();
-  }
-  signal.throwIfAborted();
-  nextRequest = Date.now() + 1100;
-  const coords = (via ? [origin, via, destination] : [origin, destination])
-    .map(([lat, lon]) => lon + "," + lat)
-    .join(";");
-  const res = await fetch(
-    "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" +
-      coords +
-      "?overview=full&geometries=geojson&steps=true&" +
-      (via
-        ? "alternatives=false&waypoints=0;2&continue_straight=true"
-        : "alternatives=true"),
-    { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) },
-  );
-  if (via && !res.ok && res.status !== 400)
-    throw Object.assign(Error("Roteador indisponível"), { status: res.status });
-  const data = await res.json();
-  if (via && ["NoRoute", "NoSegment"].includes(data?.code)) return [];
-  const routes = walkingOptions(data?.routes);
-  if (!res.ok || !routes.length) throw Error();
-  return routes;
-}
-function findAlternatives(
-  origin: Point,
-  destination: Point,
-  routes: Route[],
-  limit: number | null,
-  items: Obstacle[],
-  avoid: string[],
-  signal: AbortSignal,
-) {
-  return detours(routes, limit, items, avoid, signal, async (via, cancel) => {
-    const options = await walkingRoutes(origin, destination, cancel, via);
-    if (!options.length) return [];
-    const data = await measure(options, cancel);
-    return data.measured.map((r) => ({ ...r, localTerrain: data.local }));
-  });
 }
 export default function Page() {
   const [region, setRegion] = useState<Area>(brazil);
@@ -739,15 +687,20 @@ export default function Page() {
     setFieldKeys((keys) => keys.map((k, i) => (i === index ? k + 2 : k)));
     choose(index, selectedPoint(p));
   }
-  async function reroute(origin: Point, signal: AbortSignal) {
+  async function reroute(
+    origin: Point,
+    signal: AbortSignal,
+    stage: (message: string) => void,
+  ) {
     const n = seq.current;
     const destination = points[1]!;
     const options = await walkingRoutes(origin, destination, signal);
+    stage("Conferindo relevo e barreiras…");
     // Keep the current navigation mounted until the replacement has been checked.
-    const data =
-      maxGrade === null
-        ? undefined
-        : await measure(options, signal).catch(() => undefined);
+    const data = await measure(options, signal).catch(() => undefined);
+    signal.throwIfAborted();
+    if (data && maxGrade !== null)
+      stage("Verificando alternativas mais planas…");
     const alternatives =
       data && maxGrade !== null
         ? await findAlternatives(
@@ -787,6 +740,7 @@ export default function Page() {
         );
       }
     }
+    if (maxGrade === null) setAnalysis({ routes: options, data });
     setPoints([origin, destination]);
     setFieldKeys((keys) => [keys[0] + 2, keys[1]]);
     setRoutes(options);
@@ -958,6 +912,7 @@ export default function Page() {
           <section className="places" aria-label="Endereços no Brasil">
             {points.map((p, i) => (
               <Address
+                eco={library.data.eco}
                 account={account}
                 key={fieldKeys[i]}
                 region={region}

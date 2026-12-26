@@ -23,7 +23,11 @@ type Props = {
   route?: Route;
   adding: boolean;
   checking: boolean;
-  reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
+  reroute?: (
+    origin: Point,
+    signal: AbortSignal,
+    stage: (message: string) => void,
+  ) => Promise<void>;
   session: number;
   onPick: (p: Point) => void;
 };

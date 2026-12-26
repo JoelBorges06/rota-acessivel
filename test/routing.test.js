@@ -797,3 +797,25 @@ test("Preferir plano busca desvio sem relaxar limite explícito", () => {
   assert.equal(needsDetour(result, 12, []), false);
   assert.equal(needsDetour(undefined, 3, []), true);
 });
+test("Confiança mede evidência e não ausência de obstáculos", () => {
+  const { confidence } = require("../src/coverage");
+  const o = { p: a0, shared: true, confirmations: 2 };
+  const route = { path: [a0, [-13.0001, -38.5]], terrain: { peak: 3 } };
+  const result = { route, alerts: [o], priority: [o] };
+  assert.equal(confidence(result, false, false).level, "Em análise");
+  assert.equal(confidence(result, true, true).level, "Baixa");
+  assert.equal(confidence(result, true, false).level, "Alta");
+  assert.equal(
+    confidence({ ...result, alerts: [] }, true, false).level,
+    "Baixa",
+  );
+  assert.equal(
+    confidence({ ...result, route: { ...route, terrain: null } }, true, false)
+      .level,
+    "Baixa",
+  );
+  route.path[1] = [-13.001, -38.5];
+  assert.equal(confidence(result, true, false).level, "Moderada");
+  o.disputes = 1;
+  assert.equal(confidence(result, true, false).level, "Baixa");
+});

@@ -43,7 +43,11 @@ export default function Navigation({
   destination: Point;
   items: Obstacle[];
   checking: boolean;
-  reroute?: (origin: Point, signal: AbortSignal) => Promise<void>;
+  reroute?: (
+    origin: Point,
+    signal: AbortSignal,
+    stage: (message: string) => void,
+  ) => Promise<void>;
   following: { current: boolean };
 }) {
   const path = route.path;
@@ -107,12 +111,15 @@ export default function Navigation({
   useEffect(() => {
     if (!simulation || paused || ended) return;
     let lastTime = performance.now();
-    const timer = window.setInterval(() => {
-      const now = performance.now();
-      const elapsed = Math.min(1000, now - lastTime);
-      lastTime = now;
-      setMeters((m) => Math.min(total, m + (elapsed * speed * rate) / 3600));
-    }, 400);
+    const timer = window.setInterval(
+      () => {
+        const now = performance.now();
+        const elapsed = Math.min(1000, now - lastTime);
+        lastTime = now;
+        setMeters((m) => Math.min(total, m + (elapsed * speed * rate) / 3600));
+      },
+      eco ? 800 : 400,
+    );
     const hide = () => {
       if (document.hidden) {
         setPaused(true);
@@ -124,7 +131,7 @@ export default function Navigation({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [simulation, paused, ended, total, speed, rate]);
+  }, [simulation, paused, ended, total, speed, rate, eco]);
   const [follow, setFollow] = useState(true);
   const [notice, setNotice] = useState("");
   const marker = useRef<ml.Marker | null>(null);
@@ -265,7 +272,9 @@ export default function Navigation({
       const request = new AbortController();
       pending = request;
       setRouting("Desvio confirmado. Recalculando…");
-      reroute(position, request.signal)
+      reroute(position, request.signal, (message) => {
+        if (live && !request.signal.aborted) setRouting(message);
+      })
         .then(() => {
           if (live && !request.signal.aborted) setRouting("Rota atualizada.");
         })
@@ -436,7 +445,7 @@ export default function Navigation({
           0,
           Math.max(0, (map.getContainer().clientHeight - 530) * 0.27),
         ],
-        duration: 350,
+        duration: eco ? 0 : 350,
       });
   }, [map, active, fix, follow, path, eco, simulation]);
 
@@ -602,7 +611,19 @@ export default function Navigation({
                 {next?.street && <small>{next.street}</small>}
               </div>
             </div>
-            <div role="status">{routing}</div>
+            <div role="status">
+              {routing}
+              {routing.endsWith("…") && (
+                <progress
+                  aria-label="Recálculo em andamento"
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    accentColor: "#008575",
+                  }}
+                />
+              )}
+            </div>
             {caption && (
               <div
                 className="drive-warning"

@@ -153,6 +153,7 @@ function remember(key: string, place: Recent, selectedAt = Date.now()) {
   saveHistory(key, next);
 }
 export default function Address({
+  eco,
   account,
   region,
   index,
@@ -160,6 +161,7 @@ export default function Address({
   disabled,
   choose,
 }: {
+  eco: boolean;
   account: string;
   region: Area;
   index: number;
@@ -326,7 +328,10 @@ export default function Address({
     if (disabled || value.trim().length < 3) return;
     cancelSearch();
     searching.current = true;
-    timer.current = window.setTimeout(() => void search(value, true), 450);
+    timer.current = window.setTimeout(
+      () => void search(value, true),
+      eco ? 750 : 450,
+    );
   }
   function dismiss() {
     setRecent([]);
@@ -497,7 +502,7 @@ export default function Address({
             onFocus={(e) => {
               showHistory();
               if (point) e.currentTarget.select();
-              void refreshNearby();
+              if (!eco) void refreshNearby();
               if (!point && !loading && !results.length) suggest(text);
             }}
             className="min-w-0 cursor-text"

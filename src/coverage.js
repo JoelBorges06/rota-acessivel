@@ -19,4 +19,21 @@ function unreported(path, alerts) {
   if (cursor < length) gaps.push([cursor, length]);
   return gaps.filter(([a, b]) => Math.round(b) > Math.round(a));
 }
-module.exports = { unreported };
+function confidence({ route, alerts }, settled, gap) {
+  const confirmed = alerts.filter(
+    (o) => o.shared && o.confirmations > 0 && !o.disputes,
+  );
+  const disputed = alerts.filter((o) => o.disputes > 0).length;
+  const strong = confirmed.filter((o) => o.confirmations >= 2);
+  const level = !settled
+    ? "Em análise"
+    : gap || !route.terrain || disputed || !confirmed.length
+      ? "Baixa"
+      : strong.length === alerts.length &&
+          locate(route.path, route.path[0]).total > 0 &&
+          !unreported(route.path, strong).length
+        ? "Alta"
+        : "Moderada";
+  return { level, confirmed: confirmed.length, disputed };
+}
+module.exports = { unreported, confidence };
