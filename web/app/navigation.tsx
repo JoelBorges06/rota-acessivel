@@ -181,6 +181,7 @@ export default function Navigation({
       fix.accuracy,
       spoken.current,
       fix.progress,
+      simulation ? setCaption : undefined,
     );
     if (text === null) {
       silence();
@@ -188,7 +189,12 @@ export default function Navigation({
       return;
     }
     if (text) {
-      setCaption(text);
+      if (
+        !simulation ||
+        spoken.current.has("arrival") ||
+        spoken.current.has("mapped-end")
+      )
+        setCaption(text);
       remember(text);
       if (voice) speak(text);
     }

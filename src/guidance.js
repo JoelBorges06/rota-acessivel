@@ -89,6 +89,7 @@ function guidanceUpdate(
   accuracy,
   spoken,
   fix = track(path, position),
+  onAlert,
 ) {
   const { at, nearest, remaining, direct } = fix;
   if (accuracy > 30 || nearest > 25) return null;
@@ -107,9 +108,14 @@ function guidanceUpdate(
     return "Você chegou ao destino.";
   }
   const messages = [];
+  const alerts = [];
+  let pendingTurn = false;
   for (const e of events) {
     const gap = e.at - at;
     if (gap < -4 || gap > (e.turn ? 35 : 45)) continue;
+    // Match the maneuver panel even after the first advance cue was spoken.
+    if (e.turn && pendingTurn) continue;
+    if (e.turn) pendingTurn = true;
     const now = gap <= 9;
     const id = Math.round(e.at) + ":" + e.text;
     const key = e.turn && now ? id + ":now" : id;
@@ -123,7 +129,9 @@ function guidanceUpdate(
         : "Atenção. "
       : "Em " + distance + " metros, ";
     messages.push(prefix + e.text + ".");
+    if (!e.turn) alerts.push(prefix + e.text + ".");
   }
+  if (alerts.length) onAlert?.(alerts.join(" "));
   return messages.join(" ");
 }
 module.exports = { turnsFromSteps, guidancePlan, guidanceUpdate };

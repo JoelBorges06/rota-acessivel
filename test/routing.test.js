@@ -261,6 +261,20 @@ test("Painel mostra a rua de destino da manobra se o roteador informar o nome", 
   assert.equal(turns[0].street, "Rua da Praia");
   assert.equal(turns[1].street, undefined);
 });
+test("Curvas próximas aguardam a vez sem silenciar obstáculos", () => {
+  const events = [
+    { at: 100, text: "Vire à esquerda", turn: true },
+    { at: 109, text: "Vire à direita", turn: true },
+    { at: 112, text: "Escada" },
+  ];
+  const heard = new Set();
+  const at = (m) =>
+    guidanceUpdate(short.path, events, [0, m / 111195], 5, heard);
+  assert.match(at(70), /esquerda.*Escada/);
+  assert.equal(at(80), "");
+  assert.equal(at(98), "Agora, Vire à esquerda.");
+  assert.equal(at(105), "Agora, Vire à direita.");
+});
 test("Voz usa manobras do roteador, antecipa e confirma a curva uma vez", () => {
   const turns = turnsFromSteps([
     { distance: 100, maneuver: { type: "depart" } },
