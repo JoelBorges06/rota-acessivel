@@ -54,10 +54,24 @@ function speak(message: string) {
     notify("audio");
   }
 }
+function usable(fix: Location.LocationObject) {
+  const { latitude, longitude, accuracy } = fix.coords;
+  return (
+    Number.isFinite(fix.timestamp) &&
+    fix.timestamp <= Date.now() + 5000 &&
+    Number.isFinite(latitude) &&
+    Math.abs(latitude) <= 90 &&
+    Number.isFinite(longitude) &&
+    Math.abs(longitude) <= 180 &&
+    (accuracy == null || (Number.isFinite(accuracy) && accuracy >= 0))
+  );
+}
 function position(fix: Location.LocationObject, silent = false) {
   if (
     !session ||
     !enabled ||
+    !usable(fix) ||
+    (lastFix && fix.timestamp < lastFix.timestamp) ||
     Date.now() - fix.timestamp > 30000 ||
     fix.timestamp < session.updated
   )
@@ -87,7 +101,10 @@ function position(fix: Location.LocationObject, silent = false) {
   const outside = offRoute(session.path, point, accuracy);
   if (outside && !session.outside)
     message = "Você está fora da rota. Confira o trajeto no mapa.";
-  if (message === null && !session.outside) void Speech.stop();
+  if (message === null) {
+    session.last = undefined;
+    if (!session.outside) void Speech.stop().catch(() => {});
+  }
   if (message) {
     session.last = message;
     speak(message);
@@ -148,9 +165,10 @@ Tasks.defineTask<{ locations: Location.LocationObject[] }>(
       notify("waiting", "Sinal de GPS indisponível.");
       return;
     }
-    data?.locations?.forEach((fix, i) =>
-      position(fix, i < data.locations.length - 1),
-    );
+    const fixes = data?.locations
+      ?.filter(usable)
+      .sort((a, b) => a.timestamp - b.timestamp);
+    fixes?.forEach((fix, i) => position(fix, i < fixes.length - 1));
   },
 );
 async function audio() {

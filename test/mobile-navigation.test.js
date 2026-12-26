@@ -244,12 +244,12 @@ function device(allowed = true) {
       state.currentState = s;
       listener(s);
     },
-    fix: (longitude) =>
+    fix: (longitude, timestamp = Date.now()) =>
       task({
         data: {
           locations: [
             {
-              timestamp: Date.now(),
+              timestamp,
               coords: {
                 latitude: 0,
                 longitude,
@@ -284,6 +284,20 @@ test("Android repete a última instrução apenas na sessão ativa com voz", asy
   await d.command("update", false);
   await d.command("repeat");
   assert.equal(d.spoken.length, n + 1);
+  await d.command("stop");
+});
+test("Android descarta posições atrasadas e coordenadas inválidas", async () => {
+  const d = device();
+  await d.command("start");
+  const now = Date.now();
+  await d.fix(0.0007, now + 1);
+  const n = d.messages.length;
+  await d.fix(0.0001, now);
+  await d.fix(NaN, now + 2);
+  await d.fix(181, now + 3);
+  assert.equal(d.messages.length, n);
+  await d.fix(0.001, now + 4);
+  assert.deepEqual(d.messages.at(-1).position, [0, 0.001]);
   await d.command("stop");
 });
 test("Android respeita o destino original mesmo em segundo plano", async () => {

@@ -117,6 +117,17 @@ export default function Navigation({
   useLayoutEffect(() => {
     following.current = active;
     map.resize();
+    // The planning sidebar disappears without a window resize.
+    const sidebar = map
+      .getContainer()
+      .closest(".planner")
+      ?.querySelector("aside");
+    map.setPadding({
+      left:
+        !active && sidebar && matchMedia("(min-width: 900px)").matches
+          ? Math.round(sidebar.getBoundingClientRect().right)
+          : 0,
+    });
     return () => {
       if (active) map.jumpTo({ pitch: 0, bearing: 0 });
       following.current = false;
@@ -185,6 +196,7 @@ export default function Navigation({
     );
     if (text === null) {
       silence();
+      remember("");
       setCaption("");
       return;
     }
@@ -240,9 +252,27 @@ export default function Navigation({
     function update(
       position: Point,
       accuracy: number,
-      motion: Pick<MobileUpdate, "heading" | "speed">,
+      motion: Pick<MobileUpdate, "heading" | "speed" | "message">,
       nativeRemaining?: number,
     ) {
+      if (
+        !Array.isArray(position) ||
+        position.length !== 2 ||
+        !position.every(Number.isFinite) ||
+        Math.abs(position[0]) > 90 ||
+        Math.abs(position[1]) > 180 ||
+        !Number.isFinite(accuracy) ||
+        accuracy < 0
+      ) {
+        unavailable("Posição inválida. Aguardando GPS…");
+        return;
+      }
+      setNotice("");
+      window.clearTimeout(stale);
+      stale = window.setTimeout(
+        () => unavailable("Sem atualização recente. Aguardando sinal…"),
+        60000,
+      );
       rememberFix(position);
       const { path, reroute, destination } = latest.current;
       const progress = track(
@@ -263,6 +293,14 @@ export default function Navigation({
       );
       bearingPath = path;
       setFix({ position, accuracy, progress, path, bearing });
+      if (accuracy > 30 || progress.nearest > 25) {
+        remember("");
+        setCaption("");
+      }
+      if (motion.message) {
+        setCaption(motion.message);
+        remember(motion.message);
+      }
       if (!reroute || !offRoute(path, position, accuracy)) {
         cancel();
         return;
@@ -287,6 +325,9 @@ export default function Navigation({
     window.addEventListener("pagehide", stop);
     function unavailable(message: string) {
       if (!live) return;
+      window.clearTimeout(stale);
+      setCaption("");
+      remember("");
       silence();
       cancel();
       bearing = null;
@@ -313,11 +354,6 @@ export default function Navigation({
           setAudioError(true);
         } else if (data.position && data.accuracy !== undefined) {
           update(data.position, data.accuracy, data, data.remaining);
-          setNotice("");
-          if (data.message) {
-            setCaption(data.message);
-            remember(data.message);
-          }
         }
       };
       window.addEventListener("rota-position", receive);
@@ -335,6 +371,7 @@ export default function Navigation({
       return () => {
         live = false;
         pending?.abort();
+        window.clearTimeout(stale);
         window.removeEventListener("rota-position", receive);
         map.off("dragstart", pause);
         map.off("rotatestart", manualRotation);
@@ -348,13 +385,6 @@ export default function Navigation({
         ({ coords }) => {
           if (!live) return;
           update([coords.latitude, coords.longitude], coords.accuracy, coords);
-
-          setNotice("");
-          window.clearTimeout(stale);
-          stale = window.setTimeout(
-            () => unavailable("Sem atualização recente. Aguardando sinal…"),
-            60000,
-          );
         },
         (error) => {
           if (!live) return;
