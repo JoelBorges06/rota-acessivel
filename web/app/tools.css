@@ -56,21 +56,89 @@
   border-radius: 12px;
   object-fit: contain;
 }
-.planner .tools .grid-scroll {
-  display: block;
-  overflow-x: auto;
-  scrollbar-color: #448e84 transparent;
+.planner .tools .route-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.tools th,
-.tools td {
-  padding: 8px;
-  text-align: left;
-  border-bottom: 1px solid #8baead;
-  white-space: nowrap;
+.planner .route-cards li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line, #b5cfca);
 }
-.tools th:first-child {
+.planner .route-cards button,
+.planner .voice-controls label,
+.route-cards dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  height: auto;
   white-space: normal;
-  min-width: 105px;
+}
+.route-cards dl {
+  margin: 8px 4px 0;
+}
+.route-cards dl div {
+  padding: 3px 0;
+}
+.route-cards dd {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.planner .voice-controls label {
+  margin: 10px 0 0;
+}
+.planner .voice-controls strong {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.planner aside .voice-controls input[type="range"] {
+  flex: 1 0 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--green);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.planner .voice-controls button {
+  width: 100%;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.planner aside details.tools > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 12px;
+  list-style: none;
+}
+.planner aside details.tools > summary::-webkit-details-marker {
+  display: none;
+}
+.planner aside details.tools > summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 5px 4px 0;
+}
+.planner aside details.tools[open] > summary::after {
+  transform: rotate(225deg);
+  margin-top: 6px;
+}
+.planner aside details.tools {
+  padding-block: 6px;
 }
 .planner .tools input[type="checkbox"] {
   width: 22px;

@@ -65,6 +65,7 @@ export default function MapView({
       marker.remove();
     };
   }, [map, highlight]);
+  const [legend, setLegend] = useState(false);
   const [error, setError] = useState(false);
   const pick = useRef(onPick);
   pick.current = onPick;
@@ -332,6 +333,13 @@ export default function MapView({
           aria-label="Inclinação estimada"
           role="group"
         >
+          <button
+            type="button"
+            aria-expanded={legend}
+            onClick={() => setLegend(!legend)}
+          >
+            {legend ? "Ocultar legenda" : "Inclinação"}
+          </button>
           {route.terrain ? (
             <>
               <span>

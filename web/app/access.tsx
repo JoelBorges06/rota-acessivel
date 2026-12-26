@@ -134,19 +134,31 @@ export function Assessment({
         )}
       </div>
       <details>
-        <summary>Confiança nos dados · {info.level}</summary>
+        <summary className="confidence">
+          Confiança nos dados{" "}
+          <strong data-level={info.level}>{info.level}</strong>
+        </summary>
         <p>
-          {info.confirmed} de {alerts.length} relatos com confirmação
-          comunitária sem contestação. Relatos contestados · {info.disputed}.
+          {alerts.length
+            ? `Relatos confirmados sem contestação · ${info.confirmed} de ${alerts.length}`
+            : "Ainda não há relatos próximos deste trajeto."}
         </p>
-        {gap && (
-          <p>Há uma distância entre os pontos escolhidos e a rota calculada.</p>
-        )}
+        {info.disputed > 0 && <p>Relatos contestados · {info.disputed}</p>}
+        {gap && <p>A rota não alcança exatamente os pontos escolhidos.</p>}
         <p>
-          Sem relevo completo, com lacunas nas pontas, contestações ou sem
-          relatos confirmados, a confiança é baixa. Nos demais casos é moderada.
-          Só é alta quando todos os relatos têm ao menos duas confirmações e
-          cobrem o percurso a até 25 m.
+          {!settled
+            ? "Analisando o relevo…"
+            : info.level === "Alta"
+              ? "Todos os relatos têm pelo menos duas confirmações e há um registro a até 25 m em todo o percurso."
+              : info.level === "Moderada"
+                ? "Há dados de relevo e relatos confirmados, mas a cobertura ou as confirmações são parciais."
+                : !route.terrain
+                  ? "Faltam dados de inclinação em parte da rota."
+                  : info.disputed
+                    ? "Há divergências entre os relatos da comunidade."
+                    : !info.confirmed
+                      ? "Faltam confirmações da comunidade."
+                      : "Há trechos fora do percurso calculado."}
         </p>
         <p>Mesmo com confiança alta, uma barreira pode impedir a passagem.</p>
       </details>

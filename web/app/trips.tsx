@@ -236,71 +236,65 @@ export function Compare({
   return (
     <section className="tools">
       <h3>Comparar acessibilidade</h3>
-      <div
-        className="grid-scroll"
-        tabIndex={0}
-        role="region"
-        aria-label="Comparação de trajetos"
-      >
-        <table>
-          <thead>
-            <tr>
-              <th>Rota</th>
-              <th>Distância</th>
-              <th>Tempo</th>
-              <th>Inclinação máx.</th>
-              <th>Escadas</th>
-              <th>Barreiras</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ route: r, alerts }, i) => {
-              const t = r.terrain;
-              const tags = [
-                r.m === Math.min(...rows.map((v) => v.route.m)) && "Mais curta",
-                t && t.peak === Math.min(...peaks) && "Mais plana medida",
-                alerts.length ===
-                  Math.min(...rows.map((v) => v.alerts.length)) &&
-                  "Menos relatos",
-              ]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <tr key={i}>
-                  <th>
-                    <button
-                      aria-pressed={selected === rows[i]}
-                      onClick={() => select(i)}
-                    >
-                      Rota {i + 1}
-                    </button>
-                    <small>{tags}</small>
-                  </th>
-                  <td>{r.m} m</td>
-                  <td>{minutes(r.m, speed)} min</td>
-                  <td>
-                    {t ? (
-                      <>
-                        {Number(t.peak.toFixed(2)).toLocaleString("pt-BR")}%
-                        <br />
-                        {t.peak < 3
+      <ol className="route-cards">
+        {rows.map(({ route: r, alerts }, i) => {
+          const peak = r.terrain?.peak;
+          const active = selected === rows[i];
+          const shortest = r.m === Math.min(...rows.map((v) => v.route.m));
+          const flat = peak !== undefined && peak === Math.min(...peaks);
+          const fewer =
+            alerts.length === Math.min(...rows.map((v) => v.alerts.length));
+          const tags = [
+            shortest && rows.some((v) => v.route.m > r.m) && "Mais curta",
+            flat &&
+              peaks.some((x) => Number.isFinite(x) && x > peak) &&
+              "Mais plana medida",
+            fewer &&
+              rows.some((v) => v.alerts.length > alerts.length) &&
+              "Menos relatos",
+          ].filter(Boolean);
+          return (
+            <li key={i}>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => select(i)}
+              >
+                <strong>Rota {i + 1}</strong>
+                <span>{active ? "✓ Selecionada" : "Selecionar"}</span>
+              </button>
+              <dl>
+                {[
+                  ["Distância", r.m.toLocaleString("pt-BR") + " m"],
+                  ["Tempo", minutes(r.m, speed) + " min"],
+                  [
+                    "Inclinação máx.",
+                    peak === undefined
+                      ? "Sem dados"
+                      : peak.toLocaleString("pt-BR", {
+                          maximumFractionDigits: 2,
+                        }) +
+                        "% · " +
+                        (peak < 3
                           ? "Plana"
-                          : t.peak <= 8
+                          : peak <= 8
                             ? "Moderada"
-                            : "Íngreme"}
-                      </>
-                    ) : (
-                      "Sem dados"
-                    )}
-                  </td>
-                  <td>{alerts.filter((o) => o.type === "Escada").length}</td>
-                  <td>{alerts.length}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                            : "Íngreme"),
+                  ],
+                  ["Escadas", alerts.filter((o) => o.type === "Escada").length],
+                  ["Barreiras", alerts.length],
+                ].map(([name, value]) => (
+                  <div key={name}>
+                    <dt>{name}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {tags.length > 0 && <small>{tags.join(" · ")}</small>}
+            </li>
+          );
+        })}
+      </ol>
       <small>
         Contamos relatos disponíveis a até 25 m da rota. Trechos sem relatos
         podem ter obstáculos. A comparação de inclinação considera apenas rotas

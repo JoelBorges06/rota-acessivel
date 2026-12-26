@@ -84,7 +84,7 @@ export function useSpeech(simulation: boolean) {
   return { volume, speechRate, speak, silence, audioError, setAudioError };
 }
 export function VoiceControls() {
-  const { volume, speechRate, speak, audioError, setAudioError } =
+  const { volume, speechRate, speak, silence, audioError, setAudioError } =
     useSpeech(true);
   const [legacy, show] = useState(false);
   useEffect(
@@ -103,17 +103,22 @@ export function VoiceControls() {
     } catch {}
   }
   return (
-    <details className="tools">
+    <details
+      className="tools voice-controls"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) silence();
+      }}
+    >
       <summary>Voz da navegação</summary>
       {legacy ? (
         <p>Atualize o aplicativo para ajustar a voz.</p>
       ) : (
         <>
           <label>
-            Volume · {Math.round(volume * 100)}%
+            Volume <strong>{Math.round(volume * 100)}%</strong>
             <input
-              style={{ width: "100%", accentColor: "#008575" }}
               type="range"
+              aria-valuetext={`${Math.round(volume * 100)}%`}
               min="10"
               max="100"
               step="10"
@@ -124,10 +129,11 @@ export function VoiceControls() {
             />
           </label>
           <label>
-            Velocidade · {speechRate.toFixed(1).replace(".", ",")}×
+            Velocidade{" "}
+            <strong>{speechRate.toFixed(1).replace(".", ",")}×</strong>
             <input
-              style={{ width: "100%", accentColor: "#008575" }}
               type="range"
+              aria-valuetext={`${speechRate.toFixed(1).replace(".", ",")} vezes`}
               min="0.6"
               max="1.6"
               step="0.1"

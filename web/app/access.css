@@ -242,3 +242,50 @@
     flex-wrap: wrap;
   }
 }
+.planner .assessment .confidence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.planner .assessment .confidence strong[data-level] {
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 0.9em;
+}
+.planner .assessment .confidence strong[data-level="Baixa"] {
+  color: #884300;
+  background: #fff0d3;
+}
+.planner .assessment .confidence strong[data-level="Moderada"] {
+  color: #105377;
+  background: #e4f4ff;
+}
+.planner .assessment .confidence strong[data-level="Alta"] {
+  color: #005d4b;
+  background: #dcfaf0;
+}
+.contrast-mode .planner .assessment .confidence strong[data-level="Baixa"] {
+  color: #ffda94;
+  background: #433523;
+}
+.contrast-mode .planner .assessment .confidence strong[data-level="Moderada"] {
+  color: #abdeff;
+  background: #103853;
+}
+.contrast-mode .planner .assessment .confidence strong[data-level="Alta"] {
+  color: #93f4d8;
+  background: #10473f;
+}
+.planner .assessment .confidence::before {
+  content: "+";
+  font-size: 1.2em;
+}
+.planner .assessment details[open] > .confidence::before {
+  content: "−";
+}
+.planner .assessment .confidence strong {
+  margin-left: auto;
+}

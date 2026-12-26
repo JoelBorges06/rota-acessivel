@@ -1593,3 +1593,44 @@
 .planner .grade-popup .maplibregl-popup-close-button::after {
   transform: rotate(-45deg);
 }
+.planner .slope-key > button {
+  display: none;
+}
+@media (max-width: 700px), (max-height: 540px) {
+  .planner .mapbox .slope-key {
+    pointer-events: auto;
+    display: grid;
+    width: max-content;
+    max-width: 95%;
+    gap: 0;
+    padding: 0 12px;
+    max-height: 65%;
+    overflow: auto;
+  }
+  .planner .mapbox .slope-key > button {
+    display: block;
+    background: transparent;
+    border: 0;
+    padding: 6px;
+    color: inherit;
+    font-weight: 600;
+    font-size: inherit;
+    min-height: 44px;
+  }
+  .planner .mapbox .slope-key button[aria-expanded="false"] ~ span {
+    display: none;
+  }
+  .planner .mapbox .slope-key span {
+    display: flex;
+    gap: 8px;
+    white-space: normal;
+    padding-bottom: 8px;
+  }
+  .planner .mapbox .slope-key i {
+    width: 6px;
+    flex: none;
+  }
+  .planner .mapbox .slope-key b {
+    margin-left: auto;
+  }
+}

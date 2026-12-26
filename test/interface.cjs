@@ -156,6 +156,28 @@ async function main() {
     await click("Testar voz");
     await p.getByText(/Testar exemplo em Salvador/).click();
     await p.getByText(/Confiança nos dados/).waitFor();
+    const legend = p.locator(".slope-key button");
+    assert.equal(await legend.getAttribute("aria-expanded"), "false");
+    await legend.click();
+    await p.locator(".slope-key span").first().waitFor();
+    await legend.click();
+    const cards = p.locator(".route-cards");
+    await cards.waitFor();
+    for (const width of [320, 390, 1200]) {
+      await p.setViewportSize({ width, height: 790 });
+      await p.evaluate((w) => {
+        document.documentElement.classList.toggle("large-mode", w === 320);
+        document.documentElement.classList.toggle("contrast-mode", w !== 390);
+      }, width);
+      assert.ok(
+        await cards.evaluate((x) => x.scrollWidth <= x.clientWidth + 1),
+      );
+    }
+    await p.setViewportSize({ width: 390, height: 820 });
+    await p.evaluate(() =>
+      document.documentElement.classList.remove("contrast-mode"),
+    );
+    assert.equal(await cards.locator('[aria-pressed="true"]').count(), 1);
     await click("Simular navegação");
     await p.locator(".live-position.directional").waitFor();
     await click("Pausar");
