@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const crypto = require("node:crypto");
 const hash = crypto.createHash("sha256");
 for (const file of ["app.json", "app.config.js", "package-lock.json", "updates-cert.pem",
-  "scripts/runtime.cjs", "scripts/pages-adapter.cjs"]) {
+  "scripts/runtime.cjs", "scripts/pages-adapter.cjs", "scripts/speech-volume.cjs"]) {
   hash.update(fs.readFileSync(__dirname + "/../" + file, "utf8").replace(/\r\n/g, "\n"));
 }
 for (const file of ["assets/icon.png", "assets/adaptive.png"]) {

@@ -212,7 +212,8 @@ function device(allowed = true) {
     registered = false,
     saved = null,
     foreground = false;
-  const spoken = [],
+  const settings = [],
+    spoken = [],
     messages = [];
   const state = {
     currentState: "active",
@@ -265,7 +266,13 @@ function device(allowed = true) {
       },
     },
     "expo-audio": { setAudioModeAsync: async () => {} },
-    "expo-speech": { speak: (s) => spoken.push(s), stop: async () => {} },
+    "expo-speech": {
+      speak: (s, options) => {
+        spoken.push(s);
+        settings.push(options);
+      },
+      stop: async () => {},
+    },
     "expo-task-manager": {
       defineTask: (_, cb) => (task = cb),
       isAvailableAsync: async () => true,
@@ -276,11 +283,12 @@ function device(allowed = true) {
   const api = {};
   new Function("require", "exports", code)((name) => mocks[name], api);
   api.connect((m) => messages.push(m));
-  const command = async (type, voice = true, destination) => {
+  const command = async (type, voice = true, destination, preferences = {}) => {
     api.command(
       JSON.stringify({
         type,
         id: "trip",
+        ...preferences,
         destination,
         path: [
           [0, 0],
@@ -294,6 +302,7 @@ function device(allowed = true) {
   };
   return {
     spoken,
+    settings,
     messages,
     preview: async (text) => {
       api.command(
@@ -326,6 +335,17 @@ function device(allowed = true) {
       }),
   };
 }
+test("Android usa volume e ritmo por orientação e recusa valores fora da faixa", async () => {
+  const d = device();
+  await d.command("start", true, undefined, { volume: 0.35, speechRate: 0.8 });
+  assert.equal(d.settings.at(-1).volume, 0.35);
+  assert.equal(d.settings.at(-1).rate, 0.8);
+  await d.command("update", true, undefined, { volume: 12, speechRate: -1 });
+  await d.fix(0.0007);
+  assert.equal(d.settings.at(-1).volume, 1);
+  assert.equal(d.settings.at(-1).rate, 1);
+  await d.command("stop");
+});
 test("Simulação fala sem iniciar GPS ou interferir na navegação real", async () => {
   const d = device();
   await d.preview("Vire à esquerda");

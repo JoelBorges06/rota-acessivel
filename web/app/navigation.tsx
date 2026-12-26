@@ -1,3 +1,4 @@
+import { useSpeech } from "./voice";
 import { minutes, quality } from "./trips";
 import Icon from "./planner-icon";
 import "./navigation.css";
@@ -53,7 +54,6 @@ export default function Navigation({
   const nativeId = useRef("");
   const [background, setBackground] = useState<boolean | null>(null);
   const [caption, setCaption] = useState("");
-  const [audioError, setAudioError] = useState(false);
   const [simulation, setSimulation] = useState(false);
   const [paused, setPaused] = useState(false);
   const [rate, setRate] = useState(4);
@@ -62,52 +62,8 @@ export default function Navigation({
     () => (simulation ? playback(path, destination) : null),
     [simulation, path, destination],
   );
-  function previewVoice(text: string) {
-    const bridge = mobileBridge();
-    if (
-      !simulation ||
-      !bridge ||
-      !(window as Window & { rotaPreviewVoice?: boolean }).rotaPreviewVoice
-    )
-      return false;
-    bridge.postMessage(
-      JSON.stringify({ type: "preview-voice", id: "preview", text }),
-    );
-    return true;
-  }
-  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
-  function silence() {
-    if (previewVoice("")) return;
-    if (!utterance.current) return;
-    utterance.current = null;
-    window.speechSynthesis?.cancel();
-  }
-  function speak(text: string) {
-    if (simulation ? previewVoice(text) : mobileBridge()) return;
-    if (simulation) silence();
-    // Queue advance notices. Immediate turns and arrival supersede old prompts.
-    if (text.includes("Agora,") || text.includes("chegou ao destino"))
-      silence();
-    try {
-      const audio = new SpeechSynthesisUtterance(text);
-      audio.lang = "pt-BR";
-      audio.rate = 1;
-      utterance.current = audio;
-      audio.onend = () => {
-        if (utterance.current === audio) utterance.current = null;
-      };
-      audio.onerror = () => {
-        if (utterance.current === audio) {
-          utterance.current = null;
-          setAudioError(true);
-        }
-      };
-      window.speechSynthesis.speak(audio);
-    } catch {
-      utterance.current = null;
-      setAudioError(true);
-    }
-  }
+  const { speak, silence, audioError, setAudioError, volume, speechRate } =
+    useSpeech(simulation);
   const [active, setActive] = useState(false);
   const [routing, setRouting] = useState("");
   const latest = useRef({ path, reroute, destination });
@@ -366,6 +322,8 @@ export default function Navigation({
           destination: latest.current.destination,
           events,
           voice,
+          volume,
+          speechRate,
         }),
       );
       return () => {
@@ -423,9 +381,11 @@ export default function Navigation({
           destination,
           events,
           voice,
+          volume,
+          speechRate,
         }),
       );
-  }, [active, path, destination, events, voice]);
+  }, [active, path, destination, events, voice, volume, speechRate]);
 
   useEffect(() => {
     if (!active) return;

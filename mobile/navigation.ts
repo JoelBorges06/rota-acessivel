@@ -9,6 +9,8 @@ import { track, offRoute, type Point } from "../src/routing";
 
 const TASK = "rota-active-trip-v1";
 type Plan = {
+  volume?: number;
+  speechRate?: number;
   eco?: boolean;
   id: string;
   voice: boolean;
@@ -42,10 +44,22 @@ function save() {
 function notify(status: string, message?: string) {
   if (session) send({ id: session.id, status, message });
 }
+function speechSettings(plan: Plan) {
+  const { volume, speechRate } = plan;
+  return {
+    volume:
+      typeof volume === "number" && volume >= 0 && volume <= 1 ? volume : 1,
+    rate:
+      typeof speechRate === "number" && speechRate >= 0.6 && speechRate <= 1.6
+        ? speechRate
+        : 1,
+  };
+}
 function speak(message: string) {
   if (!session?.voice || !message) return;
   try {
     Speech.speak(message, {
+      ...speechSettings(session),
       language: "pt-BR",
       useApplicationAudioSession: true,
       onError: () => notify("audio"),
@@ -304,7 +318,7 @@ export function command(raw: string) {
       if (requested || enabled || session) return;
       await Speech.stop().catch(() => {});
       if (text && AppState.currentState === "active")
-        Speech.speak(text, { language: "pt-BR" });
+        Speech.speak(text, { language: "pt-BR", ...speechSettings(msg) });
     });
     return;
   }
@@ -328,6 +342,8 @@ export function command(raw: string) {
   )
     return;
   const data: Plan = {
+    volume: msg.volume,
+    speechRate: msg.speechRate,
     id: msg.id,
     path: msg.path,
     eco: msg.eco === true,

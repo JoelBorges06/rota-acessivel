@@ -18,6 +18,7 @@ import { Reading, Assessment } from "./access";
 import "./access.css";
 import Regions from "./regions";
 import { brazil, type Area } from "./location";
+import { VoiceControls } from "./voice";
 import { measure } from "./elevation";
 import { detours, needsDetour, type SearchResult } from "../../src/detours";
 import Icon from "./planner-icon";
@@ -1017,6 +1018,7 @@ export default function Page() {
           />
         )}
         <Pace library={library} />
+        <VoiceControls />
         <Picker
           value={profile}
           disabled={loading || saving}
