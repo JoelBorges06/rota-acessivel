@@ -1,3 +1,4 @@
+import { checkpoint, forgetTrip, type Settings } from "./journey";
 import { report } from "./diagnostics";
 import { useSpeech } from "./voice";
 import { minutes, quality } from "./trips";
@@ -27,6 +28,7 @@ type Fix = {
   accuracy: number;
 };
 export default function Navigation({
+  guidance,
   speed,
   eco,
   map,
@@ -37,6 +39,7 @@ export default function Navigation({
   reroute,
   following,
 }: {
+  guidance: Settings;
   speed: number;
   map: ml.Map;
   eco: boolean;
@@ -52,6 +55,17 @@ export default function Navigation({
   following: { current: boolean };
 }) {
   const path = route.path;
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener("offline", update);
+    window.addEventListener("online", update);
+    return () => {
+      window.removeEventListener("offline", update);
+      window.removeEventListener("online", update);
+    };
+  }, []);
   const events = useMemo(() => guidancePlan(route, items), [route, items]);
   const spoken = useRef(new Set<string>());
   const [last, remember] = useState("");
@@ -157,6 +171,7 @@ export default function Navigation({
       spoken.current,
       fix.progress,
       simulation ? setCaption : undefined,
+      guidance.advance,
     );
     if (text === null) {
       silence();
@@ -174,7 +189,7 @@ export default function Navigation({
       remember(text);
       if (voice) speak(text);
     }
-  }, [active, fix, path, events, voice, simulation, paused]);
+  }, [active, fix, path, events, voice, simulation, paused, guidance.advance]);
   useEffect(() => {
     if (!caption) return;
     const timer = window.setTimeout(() => setCaption(""), 9000);
@@ -205,6 +220,7 @@ export default function Navigation({
       check(false, Date.now());
       setRouting("");
     }
+    window.addEventListener("offline", cancel);
     const stop = () => {
       cancel();
       map.resetNorth({ duration: 350 });
@@ -237,7 +253,7 @@ export default function Navigation({
         () => unavailable("Sem atualização recente. Aguardando sinal…"),
         60000,
       );
-      rememberFix(position);
+      if (accuracy <= 30) rememberFix(position);
       const { path, reroute, destination } = latest.current;
       const progress = track(
         path,
@@ -265,7 +281,11 @@ export default function Navigation({
         setCaption(motion.message);
         remember(motion.message);
       }
-      if (!reroute || !offRoute(path, position, accuracy)) {
+      if (
+        !navigator.onLine ||
+        !reroute ||
+        !offRoute(path, position, accuracy)
+      ) {
         cancel();
         return;
       }
@@ -334,6 +354,8 @@ export default function Navigation({
           path: latest.current.path,
           destination: latest.current.destination,
           events,
+          advance: guidance.advance,
+          haptic: guidance.haptic,
           voice,
           volume,
           speechRate,
@@ -347,6 +369,7 @@ export default function Navigation({
         map.off("dragstart", pause);
         map.off("rotatestart", manualRotation);
         window.removeEventListener("pagehide", stop);
+        window.removeEventListener("offline", cancel);
         bridge.postMessage(JSON.stringify({ type: "stop", id: session }));
         nativeId.current = "";
       };
@@ -382,6 +405,7 @@ export default function Navigation({
       map.off("dragstart", pause);
       map.off("rotatestart", manualRotation);
       window.removeEventListener("pagehide", stop);
+      window.removeEventListener("offline", cancel);
     };
   }, [active, map, simulation]);
   useEffect(() => {
@@ -393,12 +417,24 @@ export default function Navigation({
           path,
           destination,
           events,
+          advance: guidance.advance,
+          haptic: guidance.haptic,
           voice,
           volume,
           speechRate,
         }),
       );
-  }, [active, path, destination, events, voice, volume, speechRate]);
+  }, [
+    active,
+    path,
+    destination,
+    events,
+    voice,
+    volume,
+    speechRate,
+    guidance.advance,
+    guidance.haptic,
+  ]);
 
   useEffect(() => {
     if (!active) return;
@@ -484,6 +520,7 @@ export default function Navigation({
     setActive(true);
   }
   function finish() {
+    if (!simulation && reroute) forgetTrip(guidance.key);
     setActive(false);
     setSimulation(false);
     setFix(null);
@@ -513,6 +550,39 @@ export default function Navigation({
     progress.direct <= 12 &&
     fix.accuracy <= 15 &&
     progress.nearest <= 12;
+  const lastSave = useRef(0);
+  useEffect(() => {
+    if (!active) {
+      lastSave.current = 0;
+      return;
+    }
+    if (simulation || !reroute || !guidance.resume) return;
+    if (arrived) {
+      forgetTrip(guidance.key);
+      return;
+    }
+    if (
+      lastSave.current &&
+      (!fix || fix.accuracy > 30 || Date.now() - lastSave.current < 10000)
+    )
+      return;
+    lastSave.current = Date.now();
+    checkpoint(
+      guidance.key,
+      fix && fix.accuracy <= 30 ? fix.position : path[0],
+      destination,
+    );
+  }, [
+    active,
+    simulation,
+    fix,
+    arrived,
+    reroute,
+    guidance.resume,
+    guidance.key,
+    path,
+    destination,
+  ]);
   const next =
     reliable && !arrived
       ? route.turns?.find((t) => t.at >= progress.at - 4)
@@ -535,7 +605,7 @@ export default function Navigation({
         ? "Atualizando rota…"
         : !reliable
           ? fix.accuracy > 30
-            ? "GPS impreciso"
+            ? "GPS impreciso · aguarde o sinal"
             : "Fora da rota"
           : arrived
             ? "Você chegou ao destino"
@@ -559,7 +629,12 @@ export default function Navigation({
                 ? "pin"
                 : "straight";
   return (
-    <section className={active ? "drive" : "nav-panel"} aria-label="Navegação">
+    <section
+      className={
+        active ? (guidance.simple ? "drive minimal" : "drive") : "nav-panel"
+      }
+      aria-label="Navegação"
+    >
       {!active && (
         <button
           className="primary"
@@ -628,6 +703,14 @@ export default function Navigation({
                 />
               )}
             </div>
+            {fix && fix.accuracy > 30 && (
+              <div role="alert">Orientações pausadas até o GPS melhorar.</div>
+            )}
+            {offline && !simulation && (
+              <div role="status">
+                Sem internet · Rota carregada, sem recálculo.
+              </div>
+            )}
             {caption && (
               <div
                 className="drive-warning"
@@ -672,7 +755,7 @@ export default function Navigation({
                       ? "Fim do percurso"
                       : `Simulação restante · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
                   </small>
-                ) : eta !== null && !arrived ? (
+                ) : !guidance.simple && eta !== null && !arrived ? (
                   <small>
                     Chegada prevista às{" "}
                     {new Date(Date.now() + eta * 60000).toLocaleTimeString(

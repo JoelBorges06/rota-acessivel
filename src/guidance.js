@@ -138,6 +138,7 @@ function guidanceUpdate(
   spoken,
   fix = track(path, position),
   onAlert,
+  advance = 45,
 ) {
   const { at, nearest, remaining, direct } = fix;
   if (accuracy > 30 || nearest > 25) return null;
@@ -160,7 +161,11 @@ function guidanceUpdate(
   let pendingTurn = false;
   for (const e of events) {
     const gap = e.at - at;
-    if (gap < -4 || gap > (e.turn ? 35 : 45)) continue;
+    if (
+      gap < -4 ||
+      gap > (e.turn ? 35 : [25, 75, 100].includes(advance) ? advance : 45)
+    )
+      continue;
     // Match the maneuver panel even after the first advance cue was spoken.
     if (e.turn && pendingTurn) continue;
     if (e.turn) pendingTurn = true;

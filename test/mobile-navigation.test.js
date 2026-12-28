@@ -207,6 +207,7 @@ test("GPS separa permissão bloqueada de localização desligada", async () => {
 });
 
 function device(allowed = true) {
+  const vibrations = [];
   let task,
     listener,
     registered = false,
@@ -224,6 +225,7 @@ function device(allowed = true) {
   };
   const mocks = {
     "react-native": {
+      Vibration: { vibrate: (pattern) => vibrations.push(pattern) },
       AppState: state,
       Alert: { alert: (_, __, actions) => actions[1].onPress() },
     },
@@ -294,7 +296,9 @@ function device(allowed = true) {
           [0, 0],
           [0, 0.01],
         ],
-        events: [{ at: 100, text: "Vire à direita", turn: true }],
+        events: preferences.events ?? [
+          { at: 100, text: "Vire à direita", turn: true },
+        ],
         voice,
       }),
     );
@@ -302,6 +306,7 @@ function device(allowed = true) {
   };
   return {
     spoken,
+    vibrations,
     settings,
     messages,
     preview: async (text) => {
@@ -416,4 +421,24 @@ test("Permissão de segundo plano negada mantém somente GPS em primeiro plano",
   assert.equal(d.messages.at(-1).status, "foreground");
   await d.command("stop");
   assert.deepEqual(d.status(), [false, false, false]);
+});
+
+test("Android distingue curva, barreira antecipada e chegada sem voz", async () => {
+  const d = device();
+  await d.command("start", false, undefined, {
+    haptic: true,
+    advance: 75,
+    events: [
+      { at: 70, text: "Escada" },
+      { at: 110, turn: true, text: "Vire" },
+    ],
+  });
+  await d.fix(0);
+  await d.fix(0.00075);
+  await d.fix(0.01);
+  assert.deepEqual(
+    d.vibrations.map((v) => v.length),
+    [4, 2, 6],
+  );
+  await d.command("stop");
 });

@@ -3,12 +3,14 @@ import * as Tasks from "expo-task-manager";
 import * as Speech from "expo-speech";
 import { setAudioModeAsync } from "expo-audio";
 import { File, Paths } from "expo-file-system";
-import { Alert, AppState } from "react-native";
+import { Alert, AppState, Vibration } from "react-native";
 import { guidanceUpdate, type guidancePlan } from "../src/guidance";
 import { track, offRoute, type Point } from "../src/routing";
 
 const TASK = "rota-active-trip-v1";
 type Plan = {
+  advance?: number;
+  haptic?: boolean;
   volume?: number;
   speechRate?: number;
   eco?: boolean;
@@ -104,6 +106,7 @@ function position(fix: Location.LocationObject, silent = false) {
     session.remaining = progress.remaining;
   if (silent) return;
   const heard = new Set(session.heard);
+  let hazard = false;
   let message = guidanceUpdate(
     session.path,
     session.events,
@@ -111,7 +114,21 @@ function position(fix: Location.LocationObject, silent = false) {
     accuracy,
     heard,
     progress,
+    () => {
+      hazard = true;
+    },
+    session.advance,
   );
+  if (message && session.haptic) {
+    const arrival = heard.has("arrival");
+    Vibration.vibrate(
+      arrival
+        ? [0, 150, 100, 150, 100, 350]
+        : hazard || heard.has("mapped-end")
+          ? [0, 240, 120, 240]
+          : [0, 120],
+    );
+  }
   const outside = offRoute(session.path, point, accuracy);
   if (outside && !session.outside)
     message = "Você está fora da rota. Confira o trajeto no mapa.";
@@ -342,6 +359,8 @@ export function command(raw: string) {
   )
     return;
   const data: Plan = {
+    advance: msg.advance,
+    haptic: msg.haptic === true,
     volume: msg.volume,
     speechRate: msg.speechRate,
     id: msg.id,

@@ -25,6 +25,7 @@ import { needsDetour, type SearchResult } from "../../src/detours";
 import Icon from "./planner-icon";
 import contours from "../../mobile/assets/contours.png";
 import "./planner.css";
+import { Overview, useJourney } from "./journey";
 import "./light.css";
 import "./dark.css";
 import "./tools.css";
@@ -152,7 +153,20 @@ function TerrainChart({
           : Math.round(index * step) +
             " m do início · Altitude estimada " +
             Math.round(levels[index]) +
-            " m"}
+            " m" +
+            (index > 0
+              ? " · " +
+                (levels[index] > levels[index - 1]
+                  ? "Subida"
+                  : levels[index] < levels[index - 1]
+                    ? "Descida"
+                    : "Plano") +
+                " " +
+                percent(
+                  (Math.abs(levels[index] - levels[index - 1]) * 100) / step,
+                ) +
+                " no último intervalo"
+              : "")}
       </small>
       <div className="flex justify-between text-xs mb-2">
         <span>A · {Math.round(levels[0])} m</span>
@@ -246,6 +260,9 @@ export default function Page() {
     [avoid, setAvoid] = useState(defaults("Cadeira de rodas"));
   const [account, setAccount] = useState("");
   const library = useLibrary(account);
+  const journey = useJourney(account);
+  const drag = useRef<number | null>(null);
+  const moved = useRef(false);
   const [highlight, highlightAt] = useState<{ route: Route; point: Point }>();
   const [shared, setShared] = useState<[Point, Point]>();
   useEffect(() => {
@@ -897,7 +914,27 @@ export default function Page() {
           className="grip"
           aria-label={collapsed ? "Expandir painel" : "Recolher painel"}
           aria-expanded={!collapsed}
-          onClick={() => setCollapsed(!collapsed)}
+          onPointerDown={(e) => {
+            if (!e.isPrimary) return;
+            drag.current = e.clientY;
+            moved.current = false;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (!e.isPrimary || drag.current === null) return;
+            const delta = e.clientY - drag.current;
+            if (Math.abs(delta) > 24) {
+              moved.current = true;
+              setCollapsed(delta > 0);
+              drag.current = null;
+            }
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+          onClick={(e) => {
+            if (!e.detail || !moved.current) setCollapsed(!collapsed);
+          }}
         >
           <i />
         </button>
@@ -913,6 +950,26 @@ export default function Page() {
             </button>
           )}
         </div>
+        {!demo && !points.some(Boolean) && journey.points && (
+          <section className="overview">
+            <h3>Trajeto interrompido</h3>
+            <p>
+              Confira a última posição e o destino antes de recalcular com suas
+              preferências atuais.
+            </p>
+            <button
+              className="go"
+              disabled={busy}
+              onClick={() => {
+                restore(journey.points!);
+                journey.discard();
+              }}
+            >
+              Retomar trajeto
+            </button>
+            <button onClick={journey.discard}>Descartar</button>
+          </section>
+        )}
         {!demo && (
           <section className="places" aria-label="Endereços no Brasil">
             {points.map((p, i) => (
@@ -1137,6 +1194,15 @@ export default function Page() {
             Busca de alternativas incompleta. Confira os trajetos disponíveis.
           </p>
         )}
+        {current && settled && !searching && (
+          <Overview
+            result={current}
+            speed={library.data.speed}
+            blocked={ranked.every((r) => r.priority.length > 0)}
+            limit={maxGrade}
+            gap={!!gaps.length}
+          />
+        )}
         {current && (
           <Assessment result={current} settled={settled} gap={!!gaps.length} />
         )}
@@ -1198,6 +1264,7 @@ export default function Page() {
             ) : null}
           </div>
         )}
+        {current && journey.controls}
         {current && ranked.length > 1 && (
           <Compare
             rows={ranked}
@@ -1261,7 +1328,6 @@ export default function Page() {
               const point = samples(current.route.path)?.points[i];
               if (point) {
                 highlightAt({ point, route: current.route });
-                if (window.innerWidth < 768) setCollapsed(true);
               }
             }}
             data={current.route.terrain}
@@ -1675,6 +1741,7 @@ export default function Page() {
         )}
       </aside>
       <MapView
+        guidance={journey.settings}
         speed={library.data.speed}
         eco={library.data.eco}
         highlight={

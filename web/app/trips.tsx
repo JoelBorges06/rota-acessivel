@@ -245,6 +245,9 @@ export function Compare({
           const fewer =
             alerts.length === Math.min(...rows.map((v) => v.alerts.length));
           const tags = [
+            rows[i].priority.length === 0 &&
+              rows.some((row) => row.priority.length > 0) &&
+              "Sem barreiras prioritárias registradas",
             shortest && rows.some((v) => v.route.m > r.m) && "Mais curta",
             flat &&
               peaks.some((x) => Number.isFinite(x) && x > peak) &&

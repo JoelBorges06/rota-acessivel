@@ -16,4 +16,5 @@ export function guidanceUpdate(
   spoken: Set<string>,
   fix?: ReturnType<typeof import("./routing").track>,
   onAlert?: (message: string) => void,
+  advance?: number,
 ): string | null;

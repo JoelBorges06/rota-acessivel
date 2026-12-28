@@ -10,7 +10,7 @@ const origin = url?.startsWith("https://") ? new URL(url).origin : null;
 const version = Updates.isEnabled
   ? `Android ${Updates.runtimeVersion?.split("-")[0]} · ${Updates.isEmbeddedLaunch ? "versão do APK" : "atualização " + Updates.updateId?.slice(0, 8)}`
   : null;
-const bridge = `window.rotaNative=true;window.rotaGps=true;window.rotaGpsV2=true;window.rotaVersion=${JSON.stringify(version)};window.dispatchEvent(new Event("rota-version"));
+const bridge = `window.rotaNative=true;window.rotaJourney=true;window.rotaGps=true;window.rotaGpsV2=true;window.rotaVersion=${JSON.stringify(version)};window.dispatchEvent(new Event("rota-version"));
 window.rotaPreviewVoice=true;window.rotaVoiceControls=true;true;`;
 export default function App() {
   const web = useRef<WebView>(null);

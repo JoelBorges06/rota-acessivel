@@ -13,6 +13,7 @@ const colors = {
 import type { Point, Obstacle, Route } from "../../src/routing";
 import { brazil, type Area } from "./location";
 type Props = {
+  guidance: import("./journey").Settings;
   speed: number;
   eco: boolean;
   highlight?: Point;
@@ -34,6 +35,7 @@ type Props = {
 const ll = ([y, x]: Point): Point => [x, y];
 
 export default function MapView({
+  guidance,
   speed,
   eco,
   highlight,
@@ -315,6 +317,7 @@ export default function MapView({
       />
       {map && route && !error && (
         <Navigation
+          guidance={guidance}
           speed={speed}
           eco={eco}
           destination={points[1] ?? route.path[route.path.length - 1]}

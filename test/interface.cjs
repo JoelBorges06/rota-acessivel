@@ -92,7 +92,8 @@ async function main() {
       return r.abort();
     });
     await p.addInitScript(() => {
-      window.rotaNative =
+      window.rotaJourney =
+        window.rotaNative =
         window.rotaPreviewVoice =
         window.rotaVoiceControls =
           true;
@@ -125,6 +126,17 @@ async function main() {
     await p.goto(base, { waitUntil: "domcontentloaded" });
     const click = (text) => p.getByText(text, { exact: true }).first().click();
     await p.locator("dialog.regions[open] .dismiss").click();
+    const grip = p.locator(".grip");
+    const handle = await grip.boundingBox();
+    assert.ok(handle);
+    const x = handle.x + handle.width / 2;
+    await p.mouse.move(x, handle.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(x, handle.y + 70, { steps: 4 });
+    await p.mouse.up();
+    assert.equal(await grip.getAttribute("aria-expanded"), "false");
+    await grip.click();
+    assert.equal(await grip.getAttribute("aria-expanded"), "true");
     await click("Conta");
     await click("Criar conta");
     async function fill() {
@@ -178,7 +190,13 @@ async function main() {
       document.documentElement.classList.remove("contrast-mode"),
     );
     assert.equal(await cards.locator('[aria-pressed="true"]').count(), 1);
+    await p.locator(".overview").first().waitFor();
+    await p.locator(".journey-options summary").click();
+    await click("75 m");
+    await p.getByText("Navegação simplificada", { exact: true }).click();
+    await p.getByText(/Vibrar em curvas/).click();
     await click("Simular navegação");
+    await p.locator(".drive.minimal").waitFor();
     await p.locator(".live-position.directional").waitFor();
     await click("Pausar");
     await click("Retomar");
@@ -202,11 +220,43 @@ async function main() {
     assert.ok(
       await p.evaluate(() =>
         window.sent.some(
-          (d) => d.type === "start" && d.volume === 0.9 && d.speechRate === 1.1,
+          (d) =>
+            d.type === "start" &&
+            d.advance === 75 &&
+            d.haptic &&
+            d.volume === 0.9 &&
+            d.speechRate === 1.1,
         ),
       ),
     );
+    await p.context().setOffline(true);
+    await p.getByText(/Rota carregada, sem recálculo/).waitFor();
+    await p.context().setOffline(false);
     await click("Encerrar");
+    await p.evaluate(() => {
+      const key = "rota-interrompida-11111111-1111-4111-8111-111111111111";
+      localStorage.setItem(key + "-options", JSON.stringify({ resume: true }));
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          start: [-12.98, -38.51],
+          end: [-13, -38.52],
+          time: Date.now(),
+        }),
+      );
+    });
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await p.locator("dialog.regions[open] .dismiss").click();
+    await click("Retomar trajeto");
+    await p.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll("button")).some(
+          (b) => b.textContent.includes("Calcular rota") && !b.disabled,
+        ) &&
+        !localStorage.getItem(
+          "rota-interrompida-11111111-1111-4111-8111-111111111111",
+        ),
+    );
     assert.deepEqual(errors, []);
     console.log("Confiança, voz, simulação e navegação OK");
   } finally {
